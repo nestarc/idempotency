@@ -4,7 +4,7 @@
   "description": "NestJS HTTP idempotency with Idempotency-Key, response replay, and Redis, PostgreSQL or memory storage for Express and Fastify.",
   "license": "MIT",
   "author": "nestarc",
-  "homepage": "https://github.com/nestarc/idempotency#readme",
+  "homepage": "https://nestarc.dev/packages/idempotency/",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/nestarc/idempotency.git"

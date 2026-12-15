@@ -19,6 +19,8 @@ Express and Fastify, with Redis, PostgreSQL and in-memory storage adapters.
 [Storage adapters](#storage-adapters) · [Configuration](#configuration-reference) ·
 [Upgrade from 0.4](#upgrading-from-04-to-10) · [Validation](#validation-and-release-evidence)
 
+[Try a repeat request in NestJS](https://nestarc.dev/packages/idempotency/installation) or [compare Redis and PostgreSQL storage](https://nestarc.dev/packages/idempotency/storage) for multiple application instances.
+
 ## Why
 
 HTTP mutations (such as `POST` and `PATCH`) can be processed multiple times when:
