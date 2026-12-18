@@ -8,9 +8,10 @@ Express and Fastify, with Redis, PostgreSQL and in-memory storage adapters.
 [![npm version](https://img.shields.io/npm/v/@nestarc/idempotency.svg)](https://www.npmjs.com/package/@nestarc/idempotency)
 [![license](https://img.shields.io/npm/l/@nestarc/idempotency.svg)](./LICENSE)
 [![node](https://img.shields.io/badge/node-22%20%7C%2024-brightgreen.svg)](https://nodejs.org/)
-[![NestJS](https://img.shields.io/badge/NestJS-10.x%20%7C%2011.x-ea2845.svg)](https://nestjs.com/)
+[![NestJS](https://img.shields.io/badge/NestJS-10.x%20%7C%2011.x%20%7C%20%5E12.7.2-ea2845.svg)](https://nestjs.com/)
 
-> **Version 1.0.** Upgrading from 0.4 changes adapter imports, storage formats and
+> **Version 1.1.0** adds support for NestJS `^12.7.2` alongside NestJS 10 and 11.
+> Upgrading from 0.4 changes adapter imports, storage formats and
 > runtime support. Follow the [upgrade procedure](#upgrading-from-04-to-10)
 > before deploying. The [0.4.0 documentation](https://github.com/nestarc/idempotency/blob/v0.4.0/README.md)
 > remains available for applications on that version.
@@ -44,11 +45,11 @@ message-broker consumers or background jobs.
 
 ## Install
 
-Install the 1.0 package in a NestJS application running a
-[supported Node and Nest version](#supported-versions):
+Install version 1.1 in a NestJS application running a
+[supported Node and Nest version](#supported-versions).
 
 ```bash
-npm install '@nestarc/idempotency@^1.0.0'
+npm install '@nestarc/idempotency@^1.1.0'
 ```
 
 If you plan to use the Redis storage adapter, also install `ioredis`:
@@ -93,19 +94,18 @@ The root also exports `IdempotencyKeyResolver`, `IdempotencyFingerprintInput`,
 
 ## Supported versions
 
-| Component | Published 1.0.0 support |
+| Component | 1.1.0 support |
 | --- | --- |
 | Node.js | 22 or 24; Node 20 is no longer supported |
-| NestJS | 10 or 11, with the matching Express or Fastify adapter |
-| TypeScript | 5.7.3 is the validated consumer baseline |
+| NestJS | 10, 11 or `^12.7.2` with the matching Express or Fastify adapter |
+| TypeScript | Validated with 5.7.3 for Nest 10 and 11, and 5.9.3 for Nest 12 |
 | Package format | CommonJS; no separate ESM build |
 | Redis driver | `ioredis ^5.0.0`, optional |
 | PostgreSQL driver | `pg ^8.11.0`, optional; TypeScript also needs `@types/pg ^8.11.0` |
 | Nest peers | `@nestjs/common`, `@nestjs/core`, `reflect-metadata`, `rxjs` |
 
-**Unreleased NestJS 12 support.** The candidate accepts `@nestjs/common` and
-`@nestjs/core` in `^12.7.2` alongside Nest 10 and 11. Use a matching Express or
-Fastify adapter. The Nest 12.7.2 consumer uses TypeScript 5.9.3 with both
+**NestJS 12.** Use matching versions of `@nestjs/common`, `@nestjs/core` and
+the HTTP adapter. The Nest 12.7.2 consumer uses TypeScript 5.9.3 with both
 `module` and `moduleResolution` set to `NodeNext`. Use a current Node 22 or 24
 release with synchronous ESM loading enabled for Nest 12. To check a local
 build, set test-only `TEST_DATABASE_URL` and `TEST_REDIS_URL` and run

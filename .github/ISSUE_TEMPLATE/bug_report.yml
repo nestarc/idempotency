@@ -7,8 +7,8 @@ body:
       value: |
         Include exact installed versions and the request/retry sequence so we
         can reproduce the behavior. The supported matrix is Node.js 22/24,
-        NestJS 10/11, and Express/Fastify. Reports from other environments are
-        welcome; identify those versions in the environment field below.
+        NestJS 10, 11 or ^12.7.2, and Express or Fastify. Reports from other
+        environments are welcome. Include the versions in the field below.
         Use synthetic examples and remove credentials, connection strings,
         real idempotency keys, identities and sensitive request/response data.
 
@@ -17,7 +17,7 @@ body:
     attributes:
       label: Package version
       description: What version of `@nestarc/idempotency` are you using?
-      placeholder: 1.0.0
+      placeholder: 1.1.0
     validations:
       required: true
 
