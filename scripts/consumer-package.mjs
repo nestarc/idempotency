@@ -16,7 +16,7 @@ import {
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { matrixVersions } from './release-matrix.mjs';
+import { consumerResolutions, consumerTypes, matrixVersions } from './release-matrix.mjs';
 
 const repository = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const fixtures = join(repository, 'test/consumers');
@@ -45,7 +45,7 @@ for (let i = 0; i < args.length; i += 1) {
   } else if (args[i] === '--help') {
     console.log(
       'node scripts/consumer-package.mjs [--tarball file.tgz | --baseline file.tgz] [--skip-services]\n' +
-        '  [--nest 10|11] [--peer-profile representative|minimum] [--output /absolute/fresh/directory]\n' +
+        '  [--nest 10|11|12] [--peer-profile representative|minimum] [--output /absolute/fresh/directory]\n' +
         'Default: build and pack this repository. Real Redis/Postgres URLs are required unless explicitly skipped.\n' +
         'Default matrix: Nest 11, representative optional peers. Output must be outside the checkout.\n' +
         'Artifacts and lockfiles default to /private/tmp/idempotency-consumers-* (or /tmp on Linux).',
@@ -85,12 +85,12 @@ const summary = {
   artifacts: output,
   node: process.version,
   platform: `${process.platform}/${process.arch}`,
-  typescript: '5.7.3',
+  typescript: consumerTypes(nestMajor).typescript,
   nestMajor,
   peerProfile,
   versions,
   consumers: {},
-  moduleResolution: ['node', 'node16', 'nodenext'],
+  moduleResolution: consumerResolutions(nestMajor),
   services: {
     explicitlySkipped: skipServices,
     redisUrlProvided: Boolean(env.TEST_REDIS_URL),
@@ -216,7 +216,7 @@ function assertTree(variant, directory, phase) {
 }
 
 function compile(variant, directory, options = {}) {
-  for (const resolution of ['node', 'node16', 'nodenext']) {
+  for (const resolution of summary.moduleResolution) {
     const compilerArgs = [
       '--no-global-search-paths',
       'node_modules/typescript/bin/tsc',
@@ -270,13 +270,20 @@ function install(variant, directory, phase) {
   execute(
     `${variant}-${phase}-lock`,
     'npm',
-    ['install', '--package-lock-only', '--ignore-scripts', '--no-audit', '--no-fund'],
+    [
+      'install',
+      '--package-lock-only',
+      '--strict-peer-deps',
+      '--ignore-scripts',
+      '--no-audit',
+      '--no-fund',
+    ],
     directory,
   );
   execute(
     `${variant}-${phase}-ci`,
     'npm',
-    ['ci', '--ignore-scripts', '--no-audit', '--no-fund'],
+    ['ci', '--strict-peer-deps', '--ignore-scripts', '--no-audit', '--no-fund'],
     directory,
   );
   assertTree(variant, directory, phase);
@@ -349,6 +356,7 @@ try {
           if (Object.hasOwn(versions, name)) manifest[section][name] = versions[name];
         }
       }
+      Object.assign(manifest.devDependencies, consumerTypes(nestMajor));
       manifest.dependencies['@nestarc/idempotency'] = `file:${tarball}`;
       writeFileSync(packagePath, JSON.stringify(manifest, null, 2) + '\n');
       install(variant, directory, variant === 'postgres' ? 'without-pg-types' : 'initial');
@@ -421,6 +429,9 @@ try {
             'tsconfig.json',
             '--noEmit',
             'false',
+            ...(nestMajor === '12'
+              ? ['--module', 'NodeNext', '--moduleResolution', 'NodeNext']
+              : []),
             '--outDir',
             'compiled',
           ],

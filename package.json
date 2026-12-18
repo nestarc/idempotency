@@ -91,8 +91,8 @@
     "test:mutations": "node test/mutation/run.mjs"
   },
   "peerDependencies": {
-    "@nestjs/common": "^10.0.0 || ^11.0.0",
-    "@nestjs/core": "^10.0.0 || ^11.0.0",
+    "@nestjs/common": "^10.0.0 || ^11.0.0 || ^12.7.2",
+    "@nestjs/core": "^10.0.0 || ^11.0.0 || ^12.7.2",
     "@types/pg": "^8.11.0",
     "ioredis": "^5.0.0",
     "pg": "^8.11.0",

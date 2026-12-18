@@ -19,11 +19,12 @@ node scripts/consumer-package.mjs
 node scripts/consumer-package.mjs --tarball /absolute/path/candidate.tgz
 node scripts/consumer-package.mjs --baseline /absolute/path/baseline-0.4.0.tgz
 node scripts/consumer-package.mjs --skip-services
+node scripts/consumer-package.mjs --nest 12
 node scripts/consumer-package.mjs --tarball /absolute/path/candidate.tgz \
   --nest 10 --peer-profile minimum --output /tmp/fresh-consumer-evidence
 ```
 
-`--nest 10|11`과 `--peer-profile representative|minimum`으로 출시 matrix를 선택한다. 기본값은 `11`과 `representative`다. `--output`은 **상위 디렉터리가 존재하는 절대 경로이며 아직 존재하지 않는 디렉터리**여야 한다. 저장소 밖에서만 실행하며 상위 `node_modules`가 없어야 한다. CI에서는 `$RUNNER_TEMP` 아래를 사용한다. 동일한 tarball을 Node 22/24 × Nest 10/11 × 두 peer profile에서 검사하며, 각 실행의 Memory 소비자에서 Express와 Fastify의 실제 HTTP 요청을 모두 실행한다. 버전 원본과 개발 테스트 설치 명령은 [`scripts/release-matrix.mjs`](../../scripts/release-matrix.mjs)에서 함께 관리한다.
+`--nest 10|11|12`과 `--peer-profile representative|minimum`으로 출시 matrix를 선택한다. 기본값은 `11`과 `representative`다. `--output`은 **상위 디렉터리가 존재하는 절대 경로이며 아직 존재하지 않는 디렉터리**여야 한다. 저장소 밖에서만 실행하며 상위 `node_modules`가 없어야 한다. CI에서는 `$RUNNER_TEMP` 아래를 사용한다. Node 22/24 × Nest 10/11 × 두 peer profile에서 소스와 tarball을 검사하고 각 Nest 11 작업에서 동일한 tarball로 Nest 12 소비자도 검사한다. 모든 소비자에서 Express와 Fastify로 실제 HTTP 요청을 실행한다. 버전 원본과 개발 테스트 설치 명령은 [`scripts/release-matrix.mjs`](../../scripts/release-matrix.mjs)에서 함께 관리한다.
 
 `--baseline`은 기존 루트 MemoryStorage import와 선언 파일의 드라이버 의존성 실패를 자동 재현한다. `--skip-services`는 명시적인 부분 검증이다. Redis/PG 소비자도 공식 어댑터와 예제를 import하고 타입 검사를 수행하지만, Nest 부팅에는 MemoryStorage를 사용하며 실제 어댑터·sweep·외부 연결 소유권 smoke를 `SKIP`으로 기록한다. 서비스 없이 실행한 결과만으로 S2, S7 또는 S8의 실제 어댑터 검증을 완료 처리하지 않는다. Memory HTTP 예제는 이 옵션에서도 실행하므로 loopback port를 열 수 있어야 한다.
 
@@ -34,23 +35,27 @@ node scripts/consumer-package.mjs --tarball /absolute/path/candidate.tgz \
 | 항목                                     | 고정 버전 / 계약                                                                        |
 | ---------------------------------------- | --------------------------------------------------------------------------------------- |
 | Node                                     | 지원 matrix 22/24; 실행 환경의 정확한 버전을 기록                                       |
-| Nest common/core/testing/Express/Fastify | Nest 10은 모두 10.4.22, Nest 11은 모두 11.1.18; Fastify 소비자 의존성은 Memory에만 설치 |
+| Nest common/core/testing/Express/Fastify | 각각 10.4.22, 11.1.18, 12.7.2로 모든 Nest 패키지의 버전을 맞춘다 |
 | Memory serializer 예제                   | `class-transformer` 0.5.1                                                               |
 | reflect-metadata / rxjs                  | 0.2.2 / 7.8.2                                                                           |
-| TypeScript / @types/node                 | 5.7.3 / 20.19.39                                                                        |
+| TypeScript / @types/node                 | Nest 10·11은 5.7.3 / 20.19.39, Nest 12는 5.9.3 / 24.19.5                                                                        |
 | Memory                                   | `pg`, `ioredis`, `@types/pg` 모두 없음                                                  |
 | Redis                                    | representative `ioredis` 5.10.1 / minimum 5.0.0; `pg`와 `@types/pg` 없음                |
 | Postgres                                 | representative `pg`/`@types/pg` 8.20.0 / minimum 둘 다 8.11.0; `ioredis` 없음           |
 
-Postgres는 어느 profile에서도 먼저 `@types/pg` 없이 설치하여 세 resolution 모드의 TS7016을 기대된 실패로 확인한 뒤, 선택한 버전의 타입 패키지를 명시적으로 설치한다. `minimum`은 선언한 **선택 peer 세 개**의 하한 검사다. Nest의 모든 minor/patch 또는 모든 전이 의존성 하한 검사를 뜻하지 않는다.
+Postgres는 어느 profile에서도 먼저 `@types/pg` 없이 설치하여 해당 Nest 버전에서 검사하는 각 resolution 모드의 TS7016을 기대된 실패로 확인한 뒤, 선택한 버전의 타입 패키지를 명시적으로 설치한다. `minimum`은 선언한 **선택 peer 세 개**의 하한 검사다. Nest의 모든 minor/patch 또는 모든 전이 의존성 하한 검사를 뜻하지 않는다.
 
-TypeScript는 `strict: true`, `skipLibCheck: false`에서 `node`, `node16`, `nodenext` 모드를 검사한다. 이는 현재 CommonJS 배포물을 소비하는 검사이며 ESM 배포물 제공이나 모든 TypeScript/Nest 버전의 지원을 입증하지 않는다.
+모든 소비자는 `strict: true`, `skipLibCheck: false`를 사용한다. Nest 10·11은 `node`, `node16`, `nodenext`를 검사한다. Nest 12는 ESM을 동기 로드할 수 있는 Node에서 `nodenext`로 검사한다. 이는 현재 CommonJS 배포물을 소비하는 검사이며 ESM 배포물 제공이나 모든 TypeScript/Nest 버전의 지원을 입증하지 않는다.
 
 `common/public-api.ts`는 루트의 공개 storage/options/callback/event 타입과 상수를 사용한다. 어댑터 타입은 각각 `@nestarc/idempotency/redis`, `@nestarc/idempotency/postgres`에서 가져온다. Postgres sweep 타입과 클래스도 Postgres 경로에서 검사한다. 런타임 검사는 SQL 공개 경로와 차단된 내부 `dist/`, `src/` 경로도 확인한다.
 
 Memory 런타임은 DB 드라이버 없이 두 어댑터 경로를 import할 수 있는지, `connection`으로 생성할 때 빠진 드라이버와 설치 명령을 설명하는 오류가 발생하는지도 검사한다. 실제 Memory/Redis/PG smoke는 Nest `create/init/close` 안에서 동시 생성 8개의 소유자 1개 보장, 패자 token 미발급, stale token의 complete/delete 거절, 완료 응답·TTL의 재완료 불변성, 잘못된 TTL 거절, `create/get/complete/delete` 결과를 검사한다. 로그의 `PASS` 문자열은 판정 조건이 아니며 모든 단언이 완료된 프로세스의 종료 코드를 검사한다. Redis는 실행별 prefix 아래 생성된 HTTP 응답 키까지 정리하고 클라이언트를 닫는다. Postgres는 실행별 테이블을 만들고 검사 후 삭제하며 pool을 닫는다.
 
 공통 [`http-contract.ts`](common/http-contract.ts)는 설치한 패키지의 실제 Memory/Redis/Postgres storage를 각각 Nest interceptor에 등록하고 TCP 요청으로 핵심 흐름을 검증한다. 첫 handler를 명시적으로 대기시킨 동안 동일 요청은 409, 변경 payload는 422여야 한다. 첫 요청이 완료된 뒤 동시 재요청 4개는 원래 status/body/content-type을 반환하고 handler 실행 횟수는 1이어야 한다. 별도 키는 handler를 다시 실행하여 다른 receipt를 생성해야 한다. 임의 sleep이나 `PASS` 출력으로 성공을 추정하지 않는다. HTTP 요청에는 5초 제한을 두며 대기 중인 handler는 실패 경로에서도 해제한다.
+
+### 위임 요청의 HTTP 재생과 업무 중복 방지
+
+[`postgres/delegated-action.ts`](postgres/delegated-action.ts)는 인증 가드가 확인한 고객사·사용자·실행자 조합으로 HTTP 키를 격리한다. HTTP 응답 본문에는 접수 ID만 저장한다. 다른 도구 호출 ID, 서로 다른 HTTP 키를 사용한 동시 요청, 메모리 캐시를 버린 앱 재시작을 거쳐도 PostgreSQL에서 고객사별 같은 예약의 좌석 수는 한 번만 증가한다. 권한 회수 후에는 재생과 상세 조회가 모두 거부된다. 테스트 전용 데이터베이스에 스키마 생성 권한이 필요하며, 실행별 스키마는 종료 시 삭제한다.
 
 ## S7 실행 가능한 도입 예제
 
@@ -67,7 +72,7 @@ Memory의 인증 토큰 목록은 테스트용 verifier다. 실제 서비스는 
 
 ## 격리와 증거
 
-실행기는 macOS의 `/private/tmp/idempotency-consumers-*` 또는 Linux의 `/tmp/idempotency-consumers-*`에 프로젝트와 결과를 보존한다. `NODE_PATH`와 `NODE_OPTIONS`를 제거하고 Node의 전역 검색 경로를 끄며, 상위 `node_modules`와 설치 패키지 symlink가 없는지 검사한다. 별도 lockfile을 생성한 뒤 `npm ci`로 설치한다.
+실행기는 macOS의 `/private/tmp/idempotency-consumers-*` 또는 Linux의 `/tmp/idempotency-consumers-*`에 프로젝트와 결과를 보존한다. `NODE_PATH`와 `NODE_OPTIONS`를 제거하고 Node의 전역 검색 경로를 끄며, 상위 `node_modules`와 설치 패키지 symlink가 없는지 검사한다. 별도 lockfile을 생성한 뒤 `npm ci`로 설치한다. 두 과정 모두 `--strict-peer-deps`를 사용한다.
 
 실행 결과 디렉터리에는 tarball SHA-256, 실행 환경, Git 기준점과 working tree 상태, `summary.json`, 명령별 로그, tarball 파일 목록, 소비자별 `package-lock.json`과 설치 목록이 남는다. summary의 `nestMajor`, `peerProfile`, `versions`에 선택값과 정확한 pin을, `consumers.*.installedVersions`에 실제 설치한 직접 의존성 버전을 기록한다. HTTP 결과는 `memory-express-http`, `memory-fastify-http`로 따로 기록한다. 직접 의존성은 fixture와 공통 matrix 설정에서 고정되며 전이 의존성까지 같은 설치를 재현하려면 해당 실행에서 보존한 lockfile을 사용한다. 보존할 때 `node_modules`를 제외하고 실행 결과·lockfile·로그를 함께 수집한다.
 

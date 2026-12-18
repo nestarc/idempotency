@@ -93,7 +93,7 @@ The root also exports `IdempotencyKeyResolver`, `IdempotencyFingerprintInput`,
 
 ## Supported versions
 
-| Component | 1.0 support |
+| Component | Published 1.0.0 support |
 | --- | --- |
 | Node.js | 22 or 24; Node 20 is no longer supported |
 | NestJS | 10 or 11, with the matching Express or Fastify adapter |
@@ -103,8 +103,16 @@ The root also exports `IdempotencyKeyResolver`, `IdempotencyFingerprintInput`,
 | PostgreSQL driver | `pg ^8.11.0`, optional; TypeScript also needs `@types/pg ^8.11.0` |
 | Nest peers | `@nestjs/common`, `@nestjs/core`, `reflect-metadata`, `rxjs` |
 
+**Unreleased NestJS 12 support.** The candidate accepts `@nestjs/common` and
+`@nestjs/core` in `^12.7.2` alongside Nest 10 and 11. Use a matching Express or
+Fastify adapter. The Nest 12.7.2 consumer uses TypeScript 5.9.3 with both
+`module` and `moduleResolution` set to `NodeNext`. Use a current Node 22 or 24
+release with synchronous ESM loading enabled for Nest 12. To check a local
+build, set test-only `TEST_DATABASE_URL` and `TEST_REDIS_URL` and run
+`npm run test:consumers -- --nest 12` from this repository.
+
 Consumer declarations are checked with `strict: true` and
-`skipLibCheck: false`. CommonJS consumers are checked with `moduleResolution`
+`skipLibCheck: false`. Nest 10 and 11 consumers are checked with `moduleResolution`
 `node` (module `CommonJS`), `node16` (module `Node16`) and `nodenext` (module
 `NodeNext`), with package type `commonjs`. The package still ships CommonJS only;
 ESM builds and bundler resolution are outside this validation scope.
@@ -540,6 +548,21 @@ the event ID. The Express/Fastify
 [executable guard and HMAC examples](https://github.com/nestarc/idempotency/blob/main/test/e2e/request-isolation.e2e-spec.ts)
 exercise this ordering.
 
+#### Delegated requests and durable business commands
+
+In the [seat reservation example](https://github.com/nestarc/idempotency/blob/main/test/consumers/postgres/delegated-action.ts),
+a guard checks the current grant before replay. The interceptor scopes the HTTP
+key to the verified tenant, principal and acting agent. The `202` response
+contains only a receipt ID. Looking up its details requires a fresh grant and
+a matching identity.
+
+The client keeps one stable command ID for the reservation across tool calls.
+PostgreSQL enforces uniqueness on `(tenant, command)` and increments the seat
+count in the same statement as the winning insert. A new HTTP key or a lost
+cache can invoke the handler again without allocating another seat. The example
+accepts only a single seat. For variable inputs, bind the approved payload to
+the durable command and reject changes even when the HTTP key changes.
+
 #### Key input
 
 Headers carry one raw opaque string, **not a parsed Structured Field String**.
@@ -946,7 +969,8 @@ all defects are detected.
 
 The [release workflow](https://github.com/nestarc/idempotency/blob/main/.github/workflows/release.yml) requires all eight Node
 22/24 × Nest 10/11 × minimum/representative peer combinations to validate one
-tarball before publication. It checks the test inventory, rejects skips and
+tarball before publication. Each Nest 11 job also runs isolated Nest 12 consumers
+against that tarball. The workflow checks the test inventory, rejects skips and
 verifies artifact checksums. The two audit environments above do not replace that
 complete release matrix. [S8](https://github.com/nestarc/idempotency/blob/5dca8af4ef66bf861cd7e264c6975ab2a3f9ab62/docs/1.0.0/work-items/S8-release-validation.md)
 records the release procedure and prior evidence.

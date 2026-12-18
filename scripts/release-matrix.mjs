@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 
 export const NODE_MAJORS = ['22', '24'];
 export const NEST_VERSIONS = Object.fromEntries(
-  Object.entries({ 10: '10.4.22', 11: '11.1.18' }).map(([major, version]) => [
+  Object.entries({ 10: '10.4.22', 11: '11.1.18', 12: '12.7.2' }).map(([major, version]) => [
     major,
     Object.fromEntries(
       ['common', 'core', 'testing', 'platform-express', 'platform-fastify'].map((name) => [
@@ -23,12 +23,32 @@ export const PEER_PROFILES = {
 };
 
 export function matrixVersions(nestMajor = '11', peerProfile = 'representative') {
-  assert(Object.hasOwn(NEST_VERSIONS, nestMajor), '--nest must be 10 or 11');
+  assert(Object.hasOwn(NEST_VERSIONS, nestMajor), '--nest must be 10, 11 or 12');
   assert(
     Object.hasOwn(PEER_PROFILES, peerProfile),
     '--peer-profile must be representative or minimum',
   );
   return { ...NEST_VERSIONS[nestMajor], ...PEER_PROFILES[peerProfile] };
+}
+
+// Keep the existing source suites on Nest 10/11, and verify the Nest 12
+// package consumer against the same artifact in each Nest 11 job.
+export function consumerTargets(cell) {
+  const targets = { consumer: cell };
+  if (String(cell.nest) === '11') targets.consumer12 = { ...cell, nest: '12' };
+  return Object.entries(targets);
+}
+
+export function consumerTypes(nestMajor) {
+  return String(nestMajor) === '12'
+    ? { typescript: '5.9.3', '@types/node': '24.19.5' }
+    : { typescript: '5.7.3', '@types/node': '20.19.39' };
+}
+
+// Nest 12 ships ESM. TypeScript's NodeNext mode supports its interop with our
+// CommonJS package on modern Node. Retain all existing resolution checks on 10/11.
+export function consumerResolutions(nestMajor) {
+  return String(nestMajor) === '12' ? ['nodenext'] : ['node', 'node16', 'nodenext'];
 }
 
 // Source tests must use the same explicit Nest + adapter + optional-peer pins as

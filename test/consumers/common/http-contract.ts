@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { Body, Controller, Module, Post, UseInterceptors } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
+import { FastifyAdapter } from '@nestjs/platform-fastify';
 import {
   IdempotencyInterceptor,
   IdempotencyModule,
@@ -14,6 +15,16 @@ import {
 export async function verifyHttpStorageContract(
   storage: IdempotencyStorage,
   label: string,
+): Promise<void> {
+  for (const adapter of ['express', 'fastify'] as const) {
+    await verifyAdapter(storage, label + '/' + adapter, adapter);
+  }
+}
+
+async function verifyAdapter(
+  storage: IdempotencyStorage,
+  label: string,
+  adapter: 'express' | 'fastify',
 ): Promise<void> {
   let calls = 0;
   let release!: () => void;
@@ -42,11 +53,16 @@ export async function verifyHttpStorageContract(
     controllers: [CommandsController],
   })
   class ConsumerModule {}
-  const app = await NestFactory.create(ConsumerModule, { logger: false, abortOnError: false });
+  const options = { logger: false as const, abortOnError: false };
+  const app =
+    adapter === 'fastify'
+      ? await NestFactory.create(ConsumerModule, new FastifyAdapter(), options)
+      : await NestFactory.create(ConsumerModule, options);
   let first: Promise<Response> | undefined;
   let timeout: NodeJS.Timeout | undefined;
   try {
     await app.init();
+    assert.equal(app.getHttpAdapter().getType(), adapter);
     await app.listen(0, '127.0.0.1');
     const url = `${await app.getUrl()}/commands`;
     const key = `consumer-http-${randomUUID()}`;

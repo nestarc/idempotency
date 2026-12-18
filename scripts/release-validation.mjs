@@ -17,7 +17,7 @@ import {
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { matrixVersions, NODE_MAJORS } from './release-matrix.mjs';
+import { consumerTargets, matrixVersions, NODE_MAJORS } from './release-matrix.mjs';
 import {
   preflightServices,
   readJson,
@@ -274,36 +274,38 @@ async function validate(options) {
     report.s5 = verifyS5(readJson(env.S5_EVIDENCE_PATH));
     record('s5', env.S5_EVIDENCE_PATH);
     const consumerRoot = mkdtempSync(join(tmpdir(), 'idempotency-s8-'));
-    const consumerOutput = join(consumerRoot, 'consumer');
-    try {
-      execute(
-        'consumers',
-        process.execPath,
-        [
-          'scripts/consumer-package.mjs',
-          '--tarball',
-          artifact.tarballPath,
-          '--nest',
-          cell.nest,
-          '--peer-profile',
-          cell.peerProfile,
-          '--output',
-          consumerOutput,
-        ],
-        1_800_000,
-      );
-    } finally {
-      // Installed trees can be reconstructed from retained lockfiles; preserve all
-      // other logs, emitted examples, inventories, and summaries in CI artifacts.
-      if (existsSync(consumerOutput))
-        cpSync(consumerOutput, join(output, 'consumer'), {
-          recursive: true,
-          filter: (path) => basename(path) !== 'node_modules',
-        });
+    for (const [key, target] of consumerTargets(cell)) {
+      const consumerOutput = join(consumerRoot, key);
+      try {
+        execute(
+          key,
+          process.execPath,
+          [
+            'scripts/consumer-package.mjs',
+            '--tarball',
+            artifact.tarballPath,
+            '--nest',
+            target.nest,
+            '--peer-profile',
+            target.peerProfile,
+            '--output',
+            consumerOutput,
+          ],
+          1_800_000,
+        );
+      } finally {
+        // Installed trees can be reconstructed from retained lockfiles; preserve all
+        // other logs, emitted examples, inventories, and summaries in CI artifacts.
+        if (existsSync(consumerOutput))
+          cpSync(consumerOutput, join(output, key), {
+            recursive: true,
+            filter: (path) => basename(path) !== 'node_modules',
+          });
+      }
+      const consumerPath = join(output, key, 'summary.json');
+      report[key] = verifyConsumer(readJson(consumerPath), artifact, target);
+      record(key, consumerPath);
     }
-    const consumerPath = join(output, 'consumer/summary.json');
-    report.consumer = verifyConsumer(readJson(consumerPath), artifact, cell);
-    record('consumer', consumerPath);
     // Assert bytes again after consumers; a changed input can never receive PASS.
     verifyArtifact(resolve(options.artifact), artifact.commit, artifact.version, {
       allowDirty: Boolean(options['allow-dirty']),

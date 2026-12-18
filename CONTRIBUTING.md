@@ -42,7 +42,11 @@ See [S7](https://github.com/nestarc/idempotency/blob/5dca8af4ef66bf861cd7e264c69
 CI and release use the same reusable validation workflow: Node22/24 × Nest10/11
 × minimum/representative optional peers. Every cell runs the complete source suite
 and actual-tarball consumers with both PostgreSQL 16 and Redis 7. Express and
-Fastify are exercised within each cell. Missing services, skips/todos, missing
+Fastify are exercised for every storage adapter. Each Nest 11 cell also checks
+the same tarball in isolated Nest 12.7.2 consumers using strict NodeNext. Run
+`npm run test:consumers -- --nest 12` to reproduce this with dedicated test
+services and PostgreSQL permission to create a temporary schema.
+Missing services, skips/todos, missing
 required specs, reduced assertion counts, consumer failures and artifact mismatch
 fail the gate. Exact versions live in `scripts/release-matrix.mjs`.
 See [S8](https://github.com/nestarc/idempotency/blob/5dca8af4ef66bf861cd7e264c6975ab2a3f9ab62/docs/1.0.0/work-items/S8-release-validation.md) for recorded evidence.

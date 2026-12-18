@@ -76,6 +76,11 @@ function jestEvidence() {
 }
 
 function consumerEvidence(matrix = cell) {
+  const resolutions = matrix.nest === '12' ? ['nodenext'] : ['node', 'node16', 'nodenext'];
+  const tools =
+    matrix.nest === '12'
+      ? { typescript: '5.9.3', '@types/node': '24.19.5' }
+      : { typescript: '5.7.3', '@types/node': '20.19.39' };
   const checks = [
     'tarball-inventory',
     'memory-readme-quickstart-match',
@@ -97,14 +102,14 @@ function consumerEvidence(matrix = cell) {
       })),
     );
     checks.push(
-      ...['node', 'node16', 'nodenext'].map((resolution) => ({
+      ...resolutions.map((resolution) => ({
         name: `${variant}-${variant === 'postgres' ? 'with-pg-types' : 'strict'}-${resolution}`,
         status: 'pass',
       })),
     );
   }
   checks.push(
-    ...['node', 'node16', 'nodenext'].map((resolution) => ({
+    ...resolutions.map((resolution) => ({
       name: `postgres-without-pg-types-${resolution}`,
       status: 'expected-failure',
     })),
@@ -121,7 +126,7 @@ function consumerEvidence(matrix = cell) {
     consumers: Object.fromEntries(
       ['memory', 'redis', 'postgres'].map((variant) => [
         variant,
-        { installedVersions: matrixVersions(matrix.nest, matrix.peerProfile) },
+        { installedVersions: { ...matrixVersions(matrix.nest, matrix.peerProfile), ...tools } },
       ]),
     ),
     services: { explicitlySkipped: false, redisUrlProvided: true, databaseUrlProvided: true },
@@ -427,6 +432,7 @@ function matrixFixture(name) {
         for (const [key, data] of Object.entries({
           jest: jestEvidence(),
           consumer: consumerEvidence(matrixCell),
+          ...(nest === '11' ? { consumer12: consumerEvidence({ ...matrixCell, nest: '12' }) } : {}),
           s5: s5Evidence(),
         })) {
           save(join(child, `${key}.json`), data);
@@ -455,6 +461,20 @@ test('missing consumer summary fails aggregate publication gate', () => {
   const directory = matrixFixture('missing-consumer');
   rmSync(join(directory, '22-10-minimum/consumer.json'));
   assert.throws(() => verifyMatrix(artifact, directory), /ENOENT|missing/);
+});
+test('every Nest 11 cell requires matching Nest 12 consumer evidence', () => {
+  const directory = matrixFixture('missing-consumer12');
+  rmSync(join(directory, '24-11-minimum/consumer12.json'));
+  assert.throws(() => verifyMatrix(artifact, directory), /ENOENT|missing/);
+});
+test('Nest 12 consumers require strict NodeNext and the matching Fastify adapter', () => {
+  const target = { ...cell, nest: '12' };
+  const missingTypes = consumerEvidence(target);
+  missingTypes.checks = missingTypes.checks.filter(({ name }) => name !== 'redis-strict-nodenext');
+  assert.throws(() => verifyConsumer(missingTypes, artifact, target), /redis-strict-nodenext/);
+  const wrongAdapter = consumerEvidence(target);
+  wrongAdapter.consumers.postgres.installedVersions['@nestjs/platform-fastify'] = '11.1.18';
+  assert.throws(() => verifyConsumer(wrongAdapter, artifact, target), /platform-fastify/);
 });
 test('tampered consumer summary fails aggregate publication gate', () => {
   const directory = matrixFixture('tampered-consumer');

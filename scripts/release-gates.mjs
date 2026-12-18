@@ -4,7 +4,12 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { basename, dirname, isAbsolute, relative, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { matrixVersions } from './release-matrix.mjs';
+import {
+  consumerResolutions,
+  consumerTargets,
+  consumerTypes,
+  matrixVersions,
+} from './release-matrix.mjs';
 
 // Reviewed source-test baseline (2026-10-07). Deleting or excluding a spec
 // requires an explicit policy edit. Counts detect lost coverage, while real
@@ -242,12 +247,16 @@ export function verifyConsumer(summary, artifact, cell) {
       '@nestjs/core',
       '@nestjs/testing',
       '@nestjs/platform-express',
-      ...(variant === 'memory'
-        ? ['@nestjs/platform-fastify']
-        : variant === 'redis'
-          ? ['ioredis']
-          : ['pg', '@types/pg']),
+      '@nestjs/platform-fastify',
+      ...(variant === 'memory' ? [] : variant === 'redis' ? ['ioredis'] : ['pg', '@types/pg']),
     ];
+    const tools = consumerTypes(cell.nest);
+    for (const [name, version] of Object.entries(tools))
+      assert.equal(
+        summary.consumers?.[variant]?.installedVersions?.[name],
+        version,
+        `Consumer installed dependency mismatch: ${variant}/${name}`,
+      );
     for (const name of required)
       assert.equal(
         summary.consumers?.[variant]?.installedVersions?.[name],
@@ -283,7 +292,7 @@ export function verifyConsumer(summary, artifact, cell) {
       ...['lock', 'ci', 'npm-ls', 'isolation'].map((check) => `${variant}-${phase}-${check}`),
     );
     mandatory.push(
-      ...['node', 'node16', 'nodenext'].map(
+      ...consumerResolutions(cell.nest).map(
         (resolution) =>
           `${variant}-${variant === 'postgres' ? 'with-pg-types' : 'strict'}-${resolution}`,
       ),
@@ -291,7 +300,7 @@ export function verifyConsumer(summary, artifact, cell) {
   }
   for (const name of mandatory)
     assert.equal(checks.get(name), 'pass', `Required consumer check missing or failed: ${name}`);
-  for (const resolution of ['node', 'node16', 'nodenext']) {
+  for (const resolution of consumerResolutions(cell.nest)) {
     assert.equal(
       checks.get(`postgres-without-pg-types-${resolution}`),
       'expected-failure',
@@ -470,13 +479,16 @@ export function verifyMatrix(artifact, evidenceDirectory, { allowDirty = false }
     );
     const directory = dirname(path);
     const jest = verifyJest(verifyEvidenceFile(directory, report.evidence?.jest));
-    const consumer = verifyConsumer(
-      verifyEvidenceFile(directory, report.evidence?.consumer),
-      artifact,
-      report.cell,
-    );
+    const consumers = {};
+    for (const [name, target] of consumerTargets(report.cell)) {
+      consumers[name] = verifyConsumer(
+        verifyEvidenceFile(directory, report.evidence?.[name]),
+        artifact,
+        target,
+      );
+    }
     const s5 = verifyS5(verifyEvidenceFile(directory, report.evidence?.s5));
-    cells.push({ ...report.cell, jest, consumer, s5 });
+    cells.push({ ...report.cell, jest, ...consumers, s5 });
   }
   assert.equal(expected.size, 0, `Required matrix cells missing: ${[...expected].join(', ')}`);
   return { result: 'pass', commit: artifact.commit, sha256: artifact.sha256, cells };

@@ -6,6 +6,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Accept NestJS `^12.7.2` for the common and core peers alongside Nest 10 and 11.
+  Require strict NodeNext tarball consumers for Nest 12 in CI and release validation.
+- Exercise concurrent 409, payload mismatch 422 and completed response replay on
+  both Express and Fastify with Memory, Redis and PostgreSQL storage.
+- Add an executable delegated reservation example with scoped receipt replay,
+  permission revocation, concurrent requests with different HTTP keys and
+  PostgreSQL business deduplication across cache loss.
+
 ## [1.0.0] - 2026-10-07
 
 ### Added
