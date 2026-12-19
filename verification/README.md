@@ -1,5 +1,8 @@
 # Idempotency verification
 
+See the [PostgreSQL lease API and release review](postgres-lease-release.md)
+for the opt-in implementation that followed the 1.1.0 research.
+
 ## I01 · What can an expired worker change after takeover?
 
 **I01-1 passed its bounded model checks.** After B acquires a fresh token,

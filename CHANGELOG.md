@@ -6,6 +6,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Expose `requireIdempotencyLease(request)` and an opaque single-use handle
+  for intercepted handlers. Add PostgreSQL `withLease` and
+  `withLeaseInTransaction` for managed and host-owned transactions.
+  A lost lease rolls back guarded writes and raises `IdempotencyLeaseLostError`
+  (409). Errors after claiming a lease retain the record for reconciliation.
+  Existing handlers keep their cleanup behavior. No storage migration is required.
+
 ## [1.1.0] - 2026-12-18
 
 ### Added

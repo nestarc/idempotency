@@ -22,6 +22,7 @@ import {
   of,
   switchMap,
   takeLast,
+  tap,
   throwError,
 } from 'rxjs';
 
@@ -32,6 +33,7 @@ import {
   IDEMPOTENCY_STORAGE,
   IDEMPOTENT_METADATA_KEY,
 } from './idempotency.constants';
+import { openLeaseScope } from './idempotency-lease';
 import { extractActualRequestPath } from './utils/request-scope';
 import { createRequestKey, isValidKeyString } from './utils/request-key';
 import { logDiagnostic } from './utils/observability';
@@ -194,6 +196,7 @@ export class IdempotencyInterceptor implements NestInterceptor {
                   scopedKey,
                   fingerprint,
                   opts,
+                  req,
                   res,
                   next,
                 );
@@ -298,6 +301,7 @@ export class IdempotencyInterceptor implements NestInterceptor {
     scopedKey: ScopedRequestKey,
     fingerprint: string | undefined,
     opts: ResolvedOptions,
+    req: RequestShape,
     res: ResponseShape,
     next: CallHandler,
   ): Observable<unknown> {
@@ -339,17 +343,23 @@ export class IdempotencyInterceptor implements NestInterceptor {
           );
         }
         const token = createResult.token;
+        const scope = openLeaseScope(req, this.storage, scopedKey.key, token, fingerprint);
 
         return defer(() => next.handle()).pipe(
+          // Revoke before capture/cleanup, even on synchronous throw or unsubscribe.
+          tap({ complete: scope.close, error: scope.close, unsubscribe: scope.close }),
           // Nest's ordinary HTTP response uses the final value on completion.
           // Never expose an intermediate emission as a completed operation.
           takeLast(1),
           defaultIfEmpty(undefined),
-          catchError((err) =>
+          catchError((err) => {
+            // A guarded transaction may have committed before the error. Never
+            // delete a potentially completed receipt or unlock an unknown outcome.
+            if (scope.claimed) return throwError(() => err);
             // Only source failures reach cleanup. A handler error does not
             // prove that business effects rolled back; consumers must enforce
             // their own durable command deduplication before retrying.
-            this.observeStorage(opts, scopedKey, 'delete', () => this.storage.delete(scopedKey.key, token)).pipe(
+            return this.observeStorage(opts, scopedKey, 'delete', () => this.storage.delete(scopedKey.key, token)).pipe(
               // Even the delete is best-effort. If cleanup fails we still
               // propagate the original handler error; the record will TTL out.
               catchError(() => {
@@ -357,14 +367,15 @@ export class IdempotencyInterceptor implements NestInterceptor {
                 return of(undefined);
               }),
               switchMap(() => throwError(() => err)),
-            ),
-          ),
+            );
+          }),
           // Keep post-success work outside the handler-error boundary. Neither
           // a capture failure nor a lost completion acknowledgement may unlock
           // an operation which already succeeded.
-          concatMap((value) =>
-            this.captureResponse(scopedKey, token, value, res, opts),
-          ),
+          concatMap((value) => {
+            scope.assertSettled();
+            return this.captureResponse(scopedKey, token, value, res, opts);
+          }),
         );
       }),
     );

@@ -9,6 +9,8 @@ import type {
   MutateResult,
 } from '../interfaces/idempotency-storage.interface';
 import type { IdempotencyRecord } from '../interfaces/idempotency-record.interface';
+import { claimLease, type IdempotencyLease } from '../idempotency-lease';
+import { runJoined, runManaged, type PostgresLeaseTransaction } from './postgres-lease';
 import { isMissingPeer } from '../utils/optional-peer';
 import { assertTtlSeconds } from '../utils/ttl';
 
@@ -260,6 +262,30 @@ export class PostgresStorage implements IdempotencyStorage, OnModuleDestroy {
       [key],
     );
     return exists.rowCount === 0 ? 'ok' : 'stale';
+  }
+
+  /**
+   * Consume the current handler's lease once on a dedicated connection.
+   * Return only after COMMIT. Use tx for all business writes and durable deduplication.
+   */
+  async withLease<T>(
+    lease: IdempotencyLease,
+    work: (tx: PostgresLeaseTransaction) => Promise<T>,
+  ): Promise<T> {
+    return runManaged(this.pool, quoteIdent(this.tableName), claimLease(lease, this), work);
+  }
+
+  /**
+   * Join a host's active transaction on the same database and search path.
+   * The host must commit before returning success and roll back on errors.
+   * Pass a pinned client or Actions transaction. Never pass a connection pool.
+   */
+  async withLeaseInTransaction<T>(
+    lease: IdempotencyLease,
+    tx: PostgresLeaseTransaction,
+    work: (tx: PostgresLeaseTransaction) => Promise<T>,
+  ): Promise<T> {
+    return runJoined(tx, quoteIdent(this.tableName), claimLease(lease, this), work);
   }
 
   async close(): Promise<void> {

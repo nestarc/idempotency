@@ -62,6 +62,10 @@ receipt, review ticket, admission or recovery authority.
 
 ## Conditions before shipping a broader guarantee
 
+These findings describe the 1.1.0 baseline. The subsequent
+[lease API review](../postgres-lease-release.md) covers the handler and
+host transaction interface and its separate package checks.
+
 1. Provide a supported way for the handler to obtain and validate the
    processing lease and join a host-owned transaction. The research
    intercepts acquisition, imports internal encoders and injects a

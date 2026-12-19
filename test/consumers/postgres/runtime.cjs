@@ -6,6 +6,7 @@ const { PostgresStorage, PostgresSweepService } = require('@nestarc/idempotency/
 const { Pool } = require('pg');
 const { assertAbsent, assertPublicPaths, bootAndSmoke, run } = require('./common/runtime.cjs');
 const { verifyDelegatedAction } = require('./compiled/delegated-action');
+const { verifyLease } = require('./compiled/lease');
 const { runPostgresExamples } = require('./compiled/examples');
 const { verifyHttpStorageContract } = require('./compiled/common/http-contract');
 
@@ -36,6 +37,7 @@ run(async () => {
     await verifyHttpStorageContract(storage, 'postgres');
     await runPostgresExamples(pool, tableName, process.env.TEST_DATABASE_URL);
     await verifyDelegatedAction(pool);
+    await verifyLease(pool);
   } finally {
     try {
       await pool.query(`DROP TABLE IF EXISTS "${tableName}"`);

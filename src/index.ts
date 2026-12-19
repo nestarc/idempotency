@@ -3,6 +3,12 @@ export { IdempotencyModule } from './idempotency.module';
 export { IdempotencyInterceptor } from './idempotency.interceptor';
 export { Idempotent } from './idempotency.decorator';
 
+export {
+  requireIdempotencyLease,
+  IdempotencyLeaseLostError,
+  type IdempotencyLease,
+} from './idempotency-lease';
+
 // Driver-free storage. Optional adapters have their own package subpaths.
 export { MemoryStorage } from './storage/memory.storage';
 
