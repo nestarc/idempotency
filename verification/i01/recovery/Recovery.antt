@@ -1,0 +1,216 @@
+-- One authorized read path for one tenant and command. Every probe is
+-- a completed observation, including a failed or timed-out read.
+data Probe : Type 0 where
+  missing unavailable revoked : Probe
+  visible : N → N → Probe
+
+data Resolution : Type 0 where
+  pending mismatch forbidden : Resolution
+  found : N → Resolution
+
+abbrev readResult : N → Bit → Resolution
+readResult a on = found a
+readResult a off = mismatch
+
+abbrev chargeRead : Resolution × N → Resolution × N
+chargeRead x = (x.0, s x.1)
+
+-- Read-only. Each recursive call consumes one observation and one unit
+-- of budget. Neither an empty response nor a failed read proves absence.
+abbrev poll : Bit → N → N → Seq Probe → Resolution × N
+poll off p d xs = (forbidden, z)
+poll on p z xs = (pending, z)
+poll on p (s d) [] = (pending, z)
+poll on p (s d) (revoked ∷ xs) = (forbidden, one)
+poll on p (s d) (missing ∷ xs) = chargeRead (poll on p d xs)
+poll on p (s d) (unavailable ∷ xs) = chargeRead (poll on p d xs)
+poll on p (s d) (visible q a ∷ xs) = (readResult a (same q p), one)
+
+no_access : (p d : N) (xs : Seq Probe) → Id (Resolution × N) (poll off p d xs) (forbidden, z)
+no_access p d xs = refl
+
+-- The strict bound with successor is the non-strict budget bound.
+reads_bounded : (access : Bit) (p d : N) (xs : Seq Probe) → Before (poll access p d xs).1 (s d)
+reads_bounded off p d xs = tt
+reads_bounded on p z xs = tt
+reads_bounded on p (s d) [] = tt
+reads_bounded on p (s d) (revoked ∷ xs) = tt
+reads_bounded on p (s d) (missing ∷ xs) = reads_bounded on p d xs
+reads_bounded on p (s d) (unavailable ∷ xs) = reads_bounded on p d xs
+reads_bounded on p (s d) (visible q a ∷ xs) = tt
+
+abbrev NoReading : N → Seq Probe → Type 0
+NoReading z xs = Unit {0}
+NoReading (s d) [] = Unit {0}
+NoReading (s d) (revoked ∷ xs) = ⊥
+NoReading (s d) (missing ∷ xs) = NoReading d xs
+NoReading (s d) (unavailable ∷ xs) = NoReading d xs
+NoReading (s d) (visible q a ∷ xs) = ⊥
+
+abbrev slots : N → Seq Probe → N
+slots z xs = z
+slots (s d) [] = z
+slots (s d) (x ∷ xs) = s (slots d xs)
+
+charged : (x y : Resolution × N)
+    → Id (Resolution × N) x y
+    → Id (Resolution × N) (chargeRead x) (chargeRead y)
+charged x y h =
+    tr (Resolution × N) x (λ v. Id (Resolution × N) (chargeRead v) (chargeRead y)) y h refl
+
+pending_without_evidence : (p d : N) (xs : Seq Probe)
+    → NoReading d xs
+    → Id (Resolution × N) (poll on p d xs) (pending, slots d xs)
+pending_without_evidence p z xs h = refl
+pending_without_evidence p (s d) [] h = refl
+pending_without_evidence p (s d) (revoked ∷ xs) h = absurd h
+pending_without_evidence p (s d) (missing ∷ xs) h =
+    charged (poll on p d xs) (pending, slots d xs) (pending_without_evidence p d xs h)
+pending_without_evidence p (s d) (unavailable ∷ xs) h =
+    charged (poll on p d xs) (pending, slots d xs) (pending_without_evidence p d xs h)
+pending_without_evidence p (s d) (visible q a ∷ xs) h = absurd h
+
+abbrev reads : Seq Probe → N
+reads [] = z
+reads (x ∷ xs) = s (reads xs)
+
+abbrev prepend : Seq Probe → Seq Probe → Seq Probe
+prepend [] ys = ys
+prepend (x ∷ xs) ys = x ∷ prepend xs ys
+
+-- A prefix of k inconclusive observations adds exactly k reads.
+first_stop : (p d : N) (xs ys : Seq Probe) (r : Resolution)
+    → NoReading (reads xs) xs
+    → Before (reads xs) d
+    → ((e : N) → Id (Resolution × N) (poll on p (s e) ys) (r, one))
+    → Id (Resolution × N) (poll on p d (prepend xs ys)) (r, s (reads xs))
+first_stop p z xs ys r h k stop = absurd k
+first_stop p (s d) [] ys r h k stop = stop d
+first_stop p (s d) (visible q a ∷ xs) ys r h k stop = absurd h
+first_stop p (s d) (revoked ∷ xs) ys r h k stop = absurd h
+first_stop p (s d) (missing ∷ xs) ys r h k stop =
+    charged (poll on p d (prepend xs ys)) (r, s (reads xs)) (first_stop p d xs ys r h k stop)
+first_stop p (s d) (unavailable ∷ xs) ys r h k stop =
+    charged (poll on p d (prepend xs ys)) (r, s (reads xs)) (first_stop p d xs ys r h k stop)
+
+stop_revoked : (p d : N) (xs ys : Seq Probe)
+    → NoReading (reads xs) xs
+    → Before (reads xs) d
+    → Id (Resolution × N) (poll on p d (prepend xs (revoked ∷ ys))) (forbidden, s (reads xs))
+stop_revoked p d xs ys h k = first_stop p d xs (revoked ∷ ys) forbidden h k λ e. refl
+
+find_original : (p a d : N) (xs ys : Seq Probe)
+    → NoReading (reads xs) xs
+    → Before (reads xs) d
+    → Id (Resolution × N) (poll on p d (prepend xs (visible p a ∷ ys))) (found a, s (reads xs))
+find_original p a d xs ys h k = first_stop p d xs (visible p a ∷ ys) (found a) h k λ e.
+    tr Bit (same p p) (λ v. Id (Resolution × N) (readResult a v, one) (found a, one)) on
+      (positive (same p p) (self p)) refl
+
+detect_mismatch : (q p a d : N) (xs ys : Seq Probe)
+    → NoReading (reads xs) xs
+    → Before (reads xs) d
+    → ¬ Id N q p
+    → Id (Resolution × N) (poll on p d (prepend xs (visible q a ∷ ys))) (mismatch, s (reads xs))
+detect_mismatch q p a d xs ys h k diff = first_stop p d xs (visible q a ∷ ys) mismatch h k λ e.
+    tr Bit (same q p) (λ v. Id (Resolution × N) (readResult a v, one) (mismatch, one)) off
+      (negative (same q p) (disagree q p diff)) refl
+
+-- Connect a successful read to the immutable command ledger of I01-5.
+-- The proposal history can include contenders with unrelated request keys.
+abbrev ledger : Binding → Seq Proposal → Binding
+ledger b [] = b
+ledger b (x ∷ xs) = ledger (submit b x).0 xs
+
+abbrev observe : Binding → Probe
+observe fresh = missing
+observe (bound p a) = visible p a
+
+frozen_ledger : (p a : N) (b : Binding) (events : Seq Proposal)
+    → Frozen p a b events
+    → Id Binding (ledger b events) (bound p a)
+frozen_ledger p a b [] h = h
+frozen_ledger p a b (x ∷ xs) h = frozen_ledger p a (submit b x).0 xs h.1
+
+read_retained : (p a d : N) (events : Seq Proposal) (xs ys : Seq Probe)
+    → NoReading (reads xs) xs
+    → Before (reads xs) d
+    → let row = observe (ledger (bound p a) events) in
+      Id (Resolution × N) (poll on p d (prepend xs (row ∷ ys))) (found a, s (reads xs))
+read_retained p a d events xs ys h k =
+    tr Binding (ledger (bound p a) events)
+      (λ b. Id (Resolution × N) (poll on p d (prepend xs (observe b ∷ ys))) (found a, s (reads xs)))
+      (bound p a) (frozen_ledger p a (bound p a) events (binding_stable p a events))
+      (find_original p a d xs ys h k)
+
+-- After cache expiry the contender repeatedly claims the request key
+-- before the original client can acquire it. Its changed payload conflicts
+-- with the durable binding, so it releases its lease without a cache entry.
+data Round : Type 0 where
+  round : Result → Result → Decision → Result → Round
+
+abbrev issuance : Lease → N
+issuance (vacant g) = g
+issuance (processing g n) = g
+issuance (cached g a n) = g
+
+abbrev oneRound : Lease → Binding → N → Lease × Binding × Round
+oneRound l b p =
+    let rival = store l (create z) in
+    let t = issuance rival.0 in
+    let client = store rival.0 (create z) in
+    let result = attempt b client.0 t p t in
+    let release = store client.0 (remove t) in
+    (release.0, result.0, round rival.1 client.1 result.1 release.1)
+
+abbrev runRounds : N → Lease → Binding → N → Seq Round
+runRounds z l b p = []
+runRounds (s k) l b p = let x = oneRound l b p in x.2 ∷ runRounds k x.0 x.1 p
+
+abbrev races : N → N → N → N → N → Seq Round
+races g k q a p = runRounds k (vacant g) (bound q a) p
+
+abbrev allBusy : N → Seq Round
+allBusy z = []
+allBusy (s k) = round acquired busy conflict ok ∷ allBusy k
+
+one_conflict : (g q a p : N)
+    → ¬ Id N q p
+    → Id
+        (Lease × Binding × Round)
+        (oneRound (vacant g) (bound q a) p)
+        (vacant (s g), bound q a, round acquired busy conflict ok)
+one_conflict g q a p h =
+    let t = s g in
+    let l = processing t z in
+    let release = store l (remove t) in
+    let expected : Lease × Binding × Round =
+      (vacant t, bound q a, round acquired busy conflict ok) in
+    tr (Binding × Decision) (attempt (bound q a) l t p t)
+      (λ d.
+        Id (Lease × Binding × Round) (release.0, d.0, round acquired busy d.1 release.1) expected)
+      (bound q a, conflict) (block_mismatch q a l t p t (self t) h)
+      (tr Bit (same t t)
+        (λ v.
+          Id (Lease × Binding × Round)
+            ((clear l t v).0, bound q a, round acquired busy conflict (clear l t v).1) expected)
+        on (positive (same t t) (self t)) refl)
+
+busy_rounds : (g k q a p : N) → ¬ Id N q p → Id (Seq Round) (races g k q a p) (allBusy k)
+busy_rounds g z q a p h = refl
+busy_rounds g (s k) q a p h =
+    tr (Lease × Binding × Round) (oneRound (vacant g) (bound q a) p)
+      (λ x. Id (Seq Round) (x.2 ∷ runRounds k x.0 x.1 p) (allBusy (s k)))
+      (vacant (s g), bound q a, round acquired busy conflict ok) (one_conflict g q a p h)
+      (tr (Seq Round) (races (s g) k q a p)
+        (λ xs. Id (Seq Round) (round acquired busy conflict ok ∷ xs) (allBusy (s k))) (allBusy k)
+        (busy_rounds (s g) k q a p h) refl)
+
+-- Arbitrarily many losses are possible. If the receipt can be read
+-- directly with permission, no new processing lease is needed.
+repeated_interference : (g k q a p : N) (events : Seq Proposal)
+    → ¬ Id N q p
+    → Id (Seq Round) (races g k q a p) (allBusy k)
+      × Id (Resolution × N) (poll on q one [ observe (ledger (bound q a) events) ]) (found a, one)
+repeated_interference g k q a p events h =
+    (busy_rounds g k q a p h, read_retained q a one events [] [] tt tt)

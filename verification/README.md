@@ -81,3 +81,15 @@ retains the first fingerprint and result under the tenant and command.
 node verification/i01/fingerprint/verify.mjs
 sh verification/i01/postgres/run.sh --fingerprint
 ```
+
+## I01-6 · Bounded result recovery under contention
+
+The [proofs and PostgreSQL experiment](i01/recovery/README.md) show why
+a retry can keep losing the request key. Across 100 consecutive losses
+the authorized read-only path recovered the original result on the first
+read every time. It stops at a finite budget when evidence is unavailable.
+
+```sh
+node verification/i01/recovery/verify.mjs
+sh verification/i01/postgres/run.sh --recovery
+```

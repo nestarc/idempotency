@@ -135,3 +135,9 @@ The combined policy recovered the original receipt in each case.
 committed fingerprint and result. All 32 PostgreSQL histories agreed
 with AnTT. With the binding retained, changing the request key or
 waiting for cache expiry did not permit a second effect.
+
+[I01-6](recovery/README.md) separates request contention from a durable
+business conflict. AnTT checked the lookup result and read count for
+217 PostgreSQL calls. A matching retry can recover a retained receipt
+without reacquiring the request key if access continues and the binding
+is visible within its read budget.

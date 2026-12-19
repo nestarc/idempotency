@@ -90,6 +90,10 @@ export function requestKey(command, { tenant = 't1', slot = 'shared' } = {}) {
   return Buffer.from(JSON.stringify([tenant, command, slot])).toString('base64url');
 }
 
+export function fingerprintOf(body) {
+  return createHash('sha256').update(stableJsonStringify(body)).digest('hex');
+}
+
 // Run the checked-out Nest interceptor with its default request-body digest.
 // Only this experiment observes the acquisition token to fence the handler.
 export async function send(ctx, worker, command, amount, options = {}) {
@@ -98,7 +102,7 @@ export async function send(ctx, worker, command, amount, options = {}) {
   const body = reordered
     ? { currency: 'KRW', amount, command, tenant }
     : { tenant, command, amount, currency: 'KRW' };
-  const fingerprint = createHash('sha256').update(stableJsonStringify(body)).digest('hex');
+  const fingerprint = fingerprintOf(body);
   const { db, store } = ctx[worker];
   let token, trial, cleanup;
   const key = scopedKey(raw);

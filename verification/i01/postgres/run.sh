@@ -6,7 +6,8 @@ case "${1-}" in
   "") set -- verification/i01/postgres/*.test.mjs ;;
   --paths) set -- verification/i01/paths/postgres.test.mjs ;;
   --fingerprint) set -- verification/i01/fingerprint/postgres.test.mjs ;;
-  *) echo 'Usage: sh verification/i01/postgres/run.sh [--paths|--fingerprint]' >&2; exit 2 ;;
+  --recovery) set -- verification/i01/recovery/postgres.test.mjs ;;
+  *) echo 'Usage: sh verification/i01/postgres/run.sh [--paths|--fingerprint|--recovery]' >&2; exit 2 ;;
 esac
 POSTGRES_PASSWORD=$(node -p 'require("node:crypto").randomBytes(24).toString("hex")')
 export POSTGRES_PASSWORD
