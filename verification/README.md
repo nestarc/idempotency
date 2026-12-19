@@ -39,4 +39,18 @@ sh verification/i01/postgres/run.sh
 ```
 
 The business policies live in the experiment. The package continues
-to enforce its storage contract. Formal proof is separate follow-up work.
+to enforce its storage contract.
+
+## I01-3 · AnTT proofs and counterexamples
+
+[Five properties](i01/antt/README.md) cover expired tokens, live ownership,
+at most one business commit, recovery of the original receipt and a
+successful first attempt. All 48 projected traces agree with I01-2.
+Removing either guard reproduces the corresponding PostgreSQL failure.
+
+With `antt` and `antt-core` available, run from the repository root.
+Add `--postgres` to repeat the database checks in Docker.
+
+```sh
+node verification/i01/antt/verify.mjs
+```

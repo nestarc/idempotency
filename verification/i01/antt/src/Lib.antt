@@ -1,0 +1,524 @@
+-- One fixed tenant/command and payload. Fresh acquisition IDs and arbitrary
+-- receipt values are represented by naturals. No imports or axioms.
+infixr 5 ◌∷◌
+data Seq (A : Type 0) : Type 0 where
+  [] : Seq A
+  ◌∷◌ : A → Seq A → Seq A
+
+data N : Type 0 where
+  z : N
+  s : N → N
+
+data Bit : Type 0 where
+  on off : Bit
+
+abbrev same : N → N → Bit
+same z z = on
+same z (s y) = off
+same (s x) z = off
+same (s x) (s y) = same x y
+
+abbrev Yes : Bit → Type 0
+Yes on = Unit {0}
+Yes off = ⊥
+
+abbrev No : Bit → Type 0
+No on = ⊥
+No off = Unit {0}
+
+abbrev Before : N → N → Type 0
+Before x z = ⊥
+Before z (s y) = Unit {0}
+Before (s x) (s y) = Before x y
+
+weaken : (x y : N) → Before x y → Before x (s y)
+weaken x z h = absurd h
+weaken z (s y) h = tt
+weaken (s x) (s y) h = weaken x y h
+
+reflexive : (x : N) → Before x (s x)
+reflexive z = tt
+reflexive (s x) = reflexive x
+
+different : (x y : N) → Before x y → No (same x y)
+different x z h = absurd h
+different z (s y) h = tt
+different (s x) (s y) h = different x y h
+
+self : (x : N) → Yes (same x x)
+self z = tt
+self (s x) = self x
+
+-- A live slot with remaining field n has exactly s n ticks left.
+-- A vacant slot retains only the greatest issuance for freshness.
+data Lease : Type 0 where
+  vacant : N → Lease
+  processing : N → N → Lease
+  cached : N → N → N → Lease
+
+abbrev tick : Lease → Lease
+tick (vacant g) = vacant g
+tick (processing g z) = vacant g
+tick (processing g (s n)) = processing g n
+tick (cached g r z) = vacant g
+tick (cached g r (s n)) = cached g r n
+
+abbrev elapse : N → Lease → Lease
+elapse z l = l
+elapse (s n) l = elapse n (tick l)
+
+abbrev live : Lease → N → Bit
+live (processing g n) t = same t g
+live l t = off
+
+data Request : Type 0 where
+  create wait : N → Request
+  complete : N → N → N → Request
+  remove : N → Request
+
+data Result : Type 0 where
+  acquired busy ok stale elapsed : Result
+
+abbrev finish : N → N → N → N → Bit → Lease × Result
+finish g n r d on = (cached g r d, ok)
+finish g n r d off = (processing g n, stale)
+
+abbrev clear : Lease → N → Bit → Lease × Result
+clear l g on = (vacant g, ok)
+clear l g off = (l, stale)
+
+abbrev store : Lease → Request → Lease × Result
+store (vacant g) (create d) = (processing (s g) d, acquired)
+store l (create d) = (l, busy)
+store l (wait k) = (elapse k l, elapsed)
+store (processing g n) (complete t r d) = finish g n r d (same t g)
+store l (complete t r d) = (l, stale)
+store (processing g n) (remove t) = clear (processing g n) g (same t g)
+store (cached g r n) (remove t) = clear (cached g r n) g (same t g)
+store (vacant g) (remove t) = (vacant g, ok)
+
+-- The two switches affect the business transaction only.
+data Policy : Type 0 where
+  rules : Bit → Bit → Policy
+
+abbrev both : Policy
+both = rules on on
+
+data Book : Type 0 where
+  empty : Book
+  saved : N → Book
+
+data Reply : Type 0 where
+  storage : Result → Reply
+  wrote reused : N → Reply
+  denied : Reply
+
+abbrev accept : Bit → Bit → Bit
+accept on v = v
+accept off v = on
+
+abbrev decide : Bit → Book → N → Bit → Book × Reply
+decide k b r off = (b, denied)
+decide on empty r on = (saved r, wrote r)
+decide on (saved a) r on = (saved a, reused a)
+decide off b r on = (b, wrote r)
+
+data Event : Type 0 where
+  call : Request → Event
+  apply : N → N → Event
+
+abbrev State : Type 0
+State = Lease × Book
+
+abbrev initial : State
+initial = (vacant z, empty)
+
+-- The locked final check and the effect are one abstract step.
+abbrev step : Policy → State → Event → State × Reply
+step p (l, b) (call q) = (((store l q).0, b), storage (store l q).1)
+step (rules o k) (l, b) (apply t r) =
+    ((l, (decide k b r (accept o (live l t))).0), (decide k b r (accept o (live l t))).1)
+
+abbrev run : Policy → State → Seq Event → State
+run p x [] = x
+run p x (e ∷ es) = run p (step p x e).0 es
+
+-- I01-3-A. Old means already retired, including equality in a vacant slot.
+abbrev Old : N → Lease → Type 0
+Old t (vacant g) = Before t (s g)
+Old t (processing g n) = Before t g
+Old t (cached g r n) = Before t g
+
+expires : (g n : N) → Id Lease (elapse (s n) (processing g n)) (vacant g)
+expires g z = refl
+expires g (s n) = expires g n
+
+old_tick : (t : N) (l : Lease) → Old t l → Old t (tick l)
+old_tick t (vacant g) h = h
+old_tick t (processing g z) h = weaken t g h
+old_tick t (processing g (s n)) h = h
+old_tick t (cached g r z) h = weaken t g h
+old_tick t (cached g r (s n)) h = h
+
+old_wait : (t k : N) (l : Lease) → Old t l → Old t (elapse k l)
+old_wait t z l h = h
+old_wait t (s k) l h = old_wait t k (tick l) (old_tick t l h)
+
+old_finish : (t g n r d : N) (v : Bit) → Before t g → Old t (finish g n r d v).0
+old_finish t g n r d on h = h
+old_finish t g n r d off h = h
+
+old_clear : (t g : N) (l : Lease) (v : Bit) → Old t l → Before t g → Old t (clear l g v).0
+old_clear t g l on h b = weaken t g b
+old_clear t g l off h b = h
+
+old_store : (t : N) (l : Lease) (q : Request) → Old t l → Old t (store l q).0
+old_store t (vacant g) (create d) h = h
+old_store t l (create d) h = h
+old_store t l (wait k) h = old_wait t k l h
+old_store t (processing g n) (complete u r d) h = old_finish t g n r d (same u g) h
+old_store t l (complete u r d) h = h
+old_store t (processing g n) (remove u) h = old_clear t g (processing g n) (same u g) h h
+old_store t (cached g r n) (remove u) h = old_clear t g (cached g r n) (same u g) h h
+old_store t (vacant g) (remove u) h = h
+
+old_step : (p : Policy) (t : N) (x : State) (e : Event) → Old t x.0 → Old t (step p x e).0.0
+old_step p t (l, b) (call q) h = old_store t l q h
+old_step (rules o k) t (l, b) (apply u r) h = h
+
+retired_forever :
+    (p : Policy) (t : N) (x : State) (es : Seq Event) → Old t x.0 → Old t (run p x es).0
+retired_forever p t x [] h = h
+retired_forever p t x (e ∷ es) h = retired_forever p t (step p x e).0 es (old_step p t x e h)
+
+reject_finish :
+    (g n r d : N) (v : Bit) → No v → Id (Lease × Result) (finish g n r d v) (processing g n, stale)
+reject_finish g n r d on h = absurd h
+reject_finish g n r d off h = refl
+
+reject_clear : (l : Lease) (g : N) (v : Bit) → No v → Id (Lease × Result) (clear l g v) (l, stale)
+reject_clear l g on h = absurd h
+reject_clear l g off h = refl
+
+stale_complete :
+    (t r d : N) (l : Lease) → Old t l → Id (Lease × Result) (store l (complete t r d)) (l, stale)
+stale_complete t r d (vacant g) h = refl
+stale_complete t r d (processing g n) h = reject_finish g n r d (same t g) (different t g h)
+stale_complete t r d (cached g a n) h = refl
+
+abbrev cleanup : Lease → Result
+cleanup (vacant g) = ok
+cleanup l = stale
+
+stale_delete :
+    (t : N) (l : Lease) → Old t l → Id (Lease × Result) (store l (remove t)) (l, cleanup l)
+stale_delete t (vacant g) h = refl
+stale_delete t (processing g n) h = reject_clear (processing g n) g (same t g) (different t g h)
+stale_delete t (cached g r n) h = reject_clear (cached g r n) g (same t g) (different t g h)
+
+after_expiry : (p : Policy) (t n : N) (b : Book) (es : Seq Event)
+    → Old t (run p (processing t n, b) (call (wait (s n)) ∷ es)).0
+after_expiry p t n b es =
+    retired_forever p t (elapse (s n) (processing t n), b) es
+      (tr Lease (elapse (s n) (processing t n)) (Old t) (vacant t) (expires t n) (reflexive t))
+
+-- I01-3-B. The live check concerns the caller's token at the final lock.
+abbrev Writes : Reply → Type 0
+Writes (wrote r) = Unit {0}
+Writes a = ⊥
+
+abbrev Owns : Lease → N → Type 0
+Owns (processing g n) t = Id N t g
+Owns l t = ⊥
+
+same_sound : (t g : N) → Yes (same t g) → Id N t g
+same_sound z z h = refl
+same_sound z (s g) h = absurd h
+same_sound (s t) z h = absurd h
+same_sound (s t) (s g) h = tr N t (λ x. Id N (s x) (s g)) g (same_sound t g h) refl
+
+valid_owner : (l : Lease) (t : N) → Yes (live l t) → Owns l t
+valid_owner (vacant g) t h = absurd h
+valid_owner (processing g n) t h = same_sound t g h
+valid_owner (cached g a n) t h = absurd h
+
+decision_guard : (k : Bit) (b : Book) (r : N) (v : Bit) → Writes (decide k b r v).1 → Yes v
+decision_guard k b r off h = absurd h
+decision_guard k b r on h = tt
+
+authorized_write :
+    (k : Bit) (x : State) (t r : N) → Writes (step (rules on k) x (apply t r)).1 → Owns x.0 t
+authorized_write k (l, b) t r h = valid_owner l t (decision_guard k b r (live l t) h)
+
+old_invalid : (l : Lease) (t : N) → Old t l → No (live l t)
+old_invalid (vacant g) t h = tt
+old_invalid (processing g n) t h = different t g h
+old_invalid (cached g a n) t h = tt
+
+negative : (v : Bit) → No v → Id Bit v off
+negative on h = absurd h
+negative off h = refl
+
+retired_denied : (x : State) (t r : N) → Old t x.0 → Id Reply (step both x (apply t r)).1 denied
+retired_denied (l, b) t r h =
+    tr Bit (live l t) (λ v. Id Reply (decide on b r v).1 denied) off
+      (negative (live l t) (old_invalid l t h)) refl
+
+-- I01-3-C/D. Count actual write replies, independently of the cache.
+abbrev Quiet : Bit → State → Seq Event → Type 0
+Quiet o x [] = Unit {0}
+Quiet o x (e ∷ es) = (¬ Writes (step (rules o on) x e).1) × Quiet o (step (rules o on) x e).0 es
+
+decision_saves : (b : Book) (r : N) (v : Bit)
+    → Writes (decide on b r v).1
+    → Id Book (decide on b r v).0 (saved r)
+decision_saves b r off h = absurd h
+decision_saves empty r on h = refl
+decision_saves (saved a) r on h = absurd h
+
+commit_saves : (o : Bit) (x : State) (t r : N)
+    → Writes (step (rules o on) x (apply t r)).1
+    → Id Book (step (rules o on) x (apply t r)).0.1 (saved r)
+commit_saves o (l, b) t r h = decision_saves b r (accept o (live l t)) h
+
+keep_decision : (a r : N) (v : Bit)
+    → (¬ Writes (decide on (saved a) r v).1) × Id Book (decide on (saved a) r v).0 (saved a)
+keep_decision a r on = (λ h. h, refl)
+keep_decision a r off = (λ h. h, refl)
+
+keep_step : (o : Bit) (a : N) (l : Lease) (e : Event)
+    → (¬ Writes (step (rules o on) (l, saved a) e).1)
+      × Id Book (step (rules o on) (l, saved a) e).0.1 (saved a)
+keep_step o a l (call q) = (λ h. h, refl)
+keep_step o a l (apply t r) = keep_decision a r (accept o (live l t))
+
+preserve : (o : Bit) (a : N) (x : State) (e : Event)
+    → Id Book x.1 (saved a)
+    → (¬ Writes (step (rules o on) x e).1) × Id Book (step (rules o on) x e).0.1 (saved a)
+preserve o a (l, b) e h =
+    tr Book b
+      (λ c.
+        (¬ Writes (step (rules o on) (l, c) e).1)
+        × Id Book (step (rules o on) (l, c) e).0.1 (saved a))
+      (saved a) h (keep_step o a l e)
+
+retained : (o : Bit) (a : N) (x : State) (es : Seq Event)
+    → Id Book x.1 (saved a)
+    → Id Book (run (rules o on) x es).1 (saved a)
+retained o a x [] h = h
+retained o a x (e ∷ es) h = retained o a (step (rules o on) x e).0 es (preserve o a x e h).1
+
+silent : (o : Bit) (a : N) (x : State) (es : Seq Event) → Id Book x.1 (saved a) → Quiet o x es
+silent o a x [] h = tt
+silent o a x (e ∷ es) h =
+    ((preserve o a x e h).0, silent o a (step (rules o on) x e).0 es (preserve o a x e h).1)
+
+no_second_commit : (o : Bit) (x : State) (t r : N) (es : Seq Event)
+    → Writes (step (rules o on) x (apply t r)).1
+    → Quiet o (step (rules o on) x (apply t r)).0 es
+no_second_commit o x t r es h =
+    silent o r (step (rules o on) x (apply t r)).0 es (commit_saves o x t r h)
+
+abbrev later : Bit → State → N → N → Seq Event → State
+later o x t r es = run (rules o on) (step (rules o on) x (apply t r)).0 es
+
+replay_decision : (a r : N) (v : Bit) → Yes v → Id Reply (decide on (saved a) r v).1 (reused a)
+replay_decision a r off h = absurd h
+replay_decision a r on h = refl
+
+accept_live : (o v : Bit) → Yes v → Yes (accept o v)
+accept_live on v h = h
+accept_live off v h = tt
+
+replay_saved : (o : Bit) (x : State) (a t r : N)
+    → Id Book x.1 (saved a)
+    → Yes (live x.0 t)
+    → Id Reply (step (rules o on) x (apply t r)).1 (reused a)
+replay_saved o (l, b) a t r h v =
+    tr Book b (λ c. Id Reply (decide on c r (accept o (live l t))).1 (reused a)) (saved a) h
+      (replay_decision a r (accept o (live l t)) (accept_live o (live l t) v))
+
+same_receipt : (o : Bit) (x : State) (t r : N) (es : Seq Event) (u a : N)
+    → Writes (step (rules o on) x (apply t r)).1
+    → Yes (live (later o x t r es).0 u)
+    → Id Reply (step (rules o on) (later o x t r es) (apply u a)).1 (reused r)
+same_receipt o x t r es u a w v =
+    replay_saved o (later o x t r es) r u a
+      (retained o r (step (rules o on) x (apply t r)).0 es (commit_saves o x t r w)) v
+
+positive : (v : Bit) → Yes v → Id Bit v on
+positive on h = refl
+positive off h = absurd h
+
+-- A live retry supplies the saved receipt to completion. The caller
+-- completes immediately here, with no intervening expiry or replacement.
+abbrev resume : N → N → State × Reply → State × Reply
+resume t d (x, reused a) = step both x (call (complete t a d))
+resume t d y = y
+
+retry_and_cache : (g n r a d : N)
+    → Id
+        (State × Reply)
+        (resume g d (step both (processing g n, saved r) (apply g a)))
+        ((cached g r d, saved r), storage ok)
+retry_and_cache g n r a d =
+    tr Bit (same g g)
+      (λ v.
+        Id (State × Reply)
+          (let result = decide on (saved r) a v in
+            resume g d ((processing g n, result.0), result.1))
+          ((cached g r d, saved r), storage ok))
+      on (positive (same g g) (self g))
+      (tr Bit (same g g)
+        (λ v.
+          Id (State × Reply) (((finish g n r d v).0, saved r), storage (finish g n r d v).1)
+            ((cached g r d, saved r), storage ok))
+        on (positive (same g g) (self g)) refl)
+
+-- I01-3-E. For every fresh issuance, receipt value and positive lifetime,
+-- a valid first attempt can write and install a durable receipt.
+first_result :
+    (r : N) (v : Bit) → Yes v → Id (Book × Reply) (decide on empty r v) (saved r, wrote r)
+first_result r on h = refl
+first_result r off h = absurd h
+
+normal_commit : (g n r : N)
+    → Id
+        (State × Reply)
+        (step both (step both (vacant g, empty) (call (create n))).0 (apply (s g) r))
+        ((processing (s g) n, saved r), wrote r)
+normal_commit g n r =
+    tr (Book × Reply) (decide on empty r (same (s g) (s g)))
+      (λ y.
+        Id (State × Reply) ((processing (s g) n, y.0), y.1)
+          ((processing (s g) n, saved r), wrote r))
+      (saved r, wrote r) (first_result r (same (s g) (s g)) (self (s g))) refl
+
+-- After the full processing lifetime, even a new lease and any suffix
+-- cannot revive the old token for a storage operation or business write.
+expiry_is_final : (t n r d : N) (b : Book) (es : Seq Event)
+    → let x = run both (processing t n, b) (call (wait (s n)) ∷ es) in
+      (Id (Lease × Result) (store x.0 (complete t r d)) (x.0, stale))
+      × (Id (Lease × Result) (store x.0 (remove t)) (x.0, cleanup x.0))
+      × Id Reply (step both x (apply t r)).1 denied
+expiry_is_final t n r d b es =
+    let x = run both (processing t n, b) (call (wait (s n)) ∷ es) in
+    let h = after_expiry both t n b es in
+    (stale_complete t r d x.0 h, stale_delete t x.0 h, retired_denied x t r h)
+
+-- I01-2 bridge only. Each worker acquires once and proposes a distinct
+-- receipt named after itself. AnTT computes cleanup vs completion from
+-- its own business outcome, never from an expected PostgreSQL reply.
+abbrev one : N
+one = s z
+
+abbrev two : N
+two = s one
+
+abbrev nine : N
+nine = s (s (s (s (s (s (s two))))))
+
+abbrev ten : N
+ten = s nine
+
+abbrev plus : N → N → N
+plus z y = y
+plus (s x) y = s (plus x y)
+
+abbrev fiftyNine : N
+fiftyNine = plus ten (plus ten (plus ten (plus ten (plus ten nine))))
+
+data Command : Type 0 where
+  start advanceTen advanceOne workA workB finishA finishB failA : Command
+
+abbrev settle : N → Reply → Request
+settle t (wrote r) = complete t r fiftyNine
+settle t (reused r) = complete t r fiftyNine
+settle t x = remove t
+
+abbrev instruction : Command → Reply → Reply → Event
+instruction start a b = call (create nine)
+instruction advanceTen a b = call (wait ten)
+instruction advanceOne a b = call (wait one)
+instruction workA a b = apply one one
+instruction workB a b = apply two two
+instruction finishA a b = call (settle one a)
+instruction finishB a b = call (settle two b)
+instruction failA a b = call (remove one)
+
+abbrev rememberA : Command → Reply → Reply → Reply
+rememberA workA old x = x
+rememberA c old x = old
+
+abbrev rememberB : Command → Reply → Reply → Reply
+rememberB workB old x = x
+rememberB c old x = old
+
+data Observation : Type 0 where
+  see : Event → Reply → State → Observation
+
+abbrev replay : Policy → State → Reply → Reply → Seq Command → Seq Observation
+replay p x a b [] = []
+replay p x a b (c ∷ cs) =
+    let e = instruction c a b in
+    let y = step p x e in see e y.1 y.0 ∷ replay p y.0 (rememberA c a y.1) (rememberB c b y.1) cs
+
+abbrev execute : Policy → Seq Command → Seq Observation
+execute p = replay p initial denied denied
+
+-- A retained receipt survives both processing expiry and response loss.
+example_takeover :
+    Id
+      (State × Reply)
+      (step both
+        (run both initial [ call (create nine), apply one one, call (wait ten), call (create nine),
+          call (wait one) ])
+        (apply two two))
+      ((processing two (s (s (s (s (s (s two)))))), saved one), reused one)
+example_takeover = refl
+
+example_normal :
+    Id State
+      (run both initial [ call (create nine), apply one one, call (complete one one fiftyNine) ])
+      (cached one one fiftyNine, saved one)
+example_normal = refl
+
+-- First divergent writes on paths 1 and 7. The same inputs test both
+-- the protected and weakened rules. Path 6 also checks the stored result.
+abbrev takeover : Policy → State
+takeover p =
+    run p initial [ call (create nine), call (wait ten), call (create nine), call (wait one) ]
+
+abbrev late : Policy → Reply
+late p = (step p (takeover p) (apply one one)).1
+
+abbrev handoff : Policy → Reply × Reply
+handoff p =
+    let a = step p (step p initial (call (create nine))).0 (apply one one) in
+    let x =
+      run p a.0 [ call (wait ten), call (create nine), call (wait one),
+        call (complete one one fiftyNine) ] in
+    (a.1, (step p x (apply two two)).1)
+
+guarded_late : Id Reply (late both) denied
+guarded_late = refl
+
+guarded_handoff : Id (Reply × Reply) (handoff both) (wrote one, reused one)
+guarded_handoff = refl
+
+example_without_owner : Id Reply (late (rules off on)) (wrote one)
+example_without_owner = refl
+
+example_without_key : Id (Reply × Reply) (handoff (rules on off)) (wrote one, wrote two)
+example_without_key = refl
+
+example_without_both :
+    Id
+      (Reply × Reply × State × Reply)
+      (let p = rules off off in
+        let b = step p (takeover p) (apply two two) in
+        let y = step p b.0 (call (complete two two fiftyNine)) in
+        let a = step p y.0 (apply one one) in
+        let f = step p a.0 (call (complete one one fiftyNine)) in (b.1, a.1, f.0, f.1))
+      (wrote two, wrote one, (cached two two fiftyNine, empty), storage stale)
+example_without_both = refl

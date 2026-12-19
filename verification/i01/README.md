@@ -106,7 +106,7 @@ console.log({ commits, record });
 JS
 ```
 
-## Scope and next experiment
+## Scope and follow-up experiments
 
 These bounded schedules keep B's record live and cover one replacement,
 one payload and one business identity. They exclude further expiry,
@@ -119,3 +119,8 @@ claimed for I01-1.
 separate business ledger. All 48 runs matched, including pauses on both
 sides of A's business commit. Four additional lock orders and an exact
 deadline probe also passed.
+
+[I01-3](antt/README.md) proves the ownership and receipt rules
+in AnTT for arbitrary finite histories of a single business key. It
+also checks the 48 projected paths and the counterexamples for each
+weakened policy.
