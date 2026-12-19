@@ -2,6 +2,11 @@
 # Always use a fresh database, even when TEST_DATABASE_URL is already set.
 set -eu
 cd "$(dirname "$0")/../../.."
+case "${1-}" in
+  "") set -- verification/i01/postgres/*.test.mjs ;;
+  --paths) set -- verification/i01/paths/postgres.test.mjs ;;
+  *) echo 'Usage: sh verification/i01/postgres/run.sh [--paths]' >&2; exit 2 ;;
+esac
 POSTGRES_PASSWORD=$(node -p 'require("node:crypto").randomBytes(24).toString("hex")')
 export POSTGRES_PASSWORD
 container=$(docker run --rm --detach --publish 127.0.0.1::5432 \
@@ -20,4 +25,4 @@ done
 endpoint=$(docker port "$container" 5432/tcp)
 export TEST_DATABASE_URL="postgresql://i01:$POSTGRES_PASSWORD@$endpoint/i01"
 unset POSTGRES_PASSWORD
-node --test verification/i01/postgres/*.test.mjs
+node --test "$@"

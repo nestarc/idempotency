@@ -124,3 +124,9 @@ deadline probe also passed.
 in AnTT for arbitrary finite histories of a single business key. It
 also checks the 48 projected paths and the counterexamples for each
 weakened policy.
+
+[I01-4](paths/README.md) generates three-worker schedules in AnTT.
+All 1,132 PostgreSQL runs agreed with the model, including retries
+after one or two completed responses expired. In all 25 schedules
+with response expiry, the ownership-only policy produced duplicates.
+The combined policy recovered the original receipt in each case.

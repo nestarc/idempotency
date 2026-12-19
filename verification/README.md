@@ -54,3 +54,17 @@ Add `--postgres` to repeat the database checks in Docker.
 ```sh
 node verification/i01/antt/verify.mjs
 ```
+
+## I01-4 · Three workers and two expirations
+
+AnTT generated 283 schedules for each of four policies. All 14,260
+observations matched the PostgreSQL replay through the NestJS interceptor
+and storage adapter. Only the combined policy prevented both duplicate
+commits and writes by expired workers. See the [results and scope](i01/paths/README.md).
+
+With the AnTT tools, development dependencies and Docker available, run
+the comparison from the repository root.
+
+```sh
+sh verification/i01/postgres/run.sh --paths
+```

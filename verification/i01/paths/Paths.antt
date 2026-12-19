@@ -1,0 +1,125 @@
+-- Append to the unchanged I01-3 library in a temporary project.
+-- A and B each get a fresh lease, then pause at one of four points.
+data Cut : Type 0 where
+  early written answered failed : Cut
+
+data Op : Type 0 where
+  claimA claimB claimC probeB probeC expire : Op
+  useA useB useC endA endB endC errorA errorB : Op
+
+abbrev Ops : Type 0
+Ops = Seq Op
+
+abbrev Paths : Type 0
+Paths = Seq Ops
+
+abbrev append : {A : Type 0} → Seq A → Seq A → Seq A
+append [] ys = ys
+append (x ∷ xs) ys = x ∷ append xs ys
+
+abbrev prefix : Ops → Paths → Paths
+prefix xs [] = []
+prefix xs (ys ∷ rest) = append xs ys ∷ prefix xs rest
+
+-- Pick any nonempty queue, preserving the order in each worker.
+abbrev pick : Ops → (Ops → Paths) → Paths
+pick [] k = []
+pick (x ∷ xs) k = prefix [ x ] (k xs)
+
+abbrev shuffle : N → Ops → Ops → Ops → Paths
+shuffle n [] [] [] = [ [] ]
+shuffle z xs ys zs = []
+shuffle (s n) xs ys zs =
+    append (pick xs λ tail. shuffle n tail ys zs)
+      (append (pick ys λ tail. shuffle n xs tail zs) (pick zs λ tail. shuffle n xs ys tail))
+
+abbrev beforePause : Cut → Op → Op → Ops
+beforePause written work done = [ work ]
+beforePause answered work done = [ work, done ]
+beforePause c work done = []
+
+abbrev resumeOps : Cut → Op → Op → Op → Ops
+resumeOps early work done err = [ work, done ]
+resumeOps written work done err = [ done ]
+resumeOps answered work done err = []
+resumeOps failed work done err = [ err ]
+
+abbrev plans : Cut → Cut → Paths
+plans a b =
+    prefix
+      (append [ claimA ] (
+        append (beforePause a useA endA) (
+          append [ probeB, expire, claimB ]
+            (append (beforePause b useB endB) [ probeC, expire, claimC ]))))
+      (shuffle (s (s (s (s two)))) (resumeOps a useA endA errorA) (resumeOps b useB endB errorB)
+        [ useC, endC ])
+
+abbrev pairings : Cut → Paths
+pairings a =
+    append (plans a early) (append (plans a written) (append (plans a answered) (plans a failed)))
+
+abbrev schedules : Paths
+schedules =
+    append (pairings early)
+      (append (pairings written) (append (pairings answered) (pairings failed)))
+
+-- Two ticks of processing, three of cache retention. Expire advances
+-- through exactly the current slot's remaining lifetime.
+abbrev remaining : Lease → N
+remaining (vacant g) = z
+remaining (processing g n) = s n
+remaining (cached g r n) = s n
+
+abbrev three : N
+three = s two
+
+abbrev closeRequest : N → Reply → Request
+closeRequest t (wrote r) = complete t r two
+closeRequest t (reused r) = complete t r two
+closeRequest t x = remove t
+
+abbrev eventFor : Op → Lease → Reply → Reply → Reply → Event
+eventFor expire l a b c = call (wait (remaining l))
+eventFor useA l a b c = apply one one
+eventFor useB l a b c = apply two two
+eventFor useC l a b c = apply three three
+eventFor endA l a b c = call (closeRequest one a)
+eventFor endB l a b c = call (closeRequest two b)
+eventFor endC l a b c = call (closeRequest three c)
+eventFor errorA l a b c = call (remove one)
+eventFor errorB l a b c = call (remove two)
+eventFor op l a b c = call (create one)
+
+data Sample : Type 0 where
+  sample : Op → Event → Reply → Lease → Book → Sample
+
+abbrev pending : Type 0
+pending = Reply × Reply × Reply
+
+abbrev remember : Op → Reply → pending → pending
+remember useA r w = (r, w.1, w.2)
+remember useB r w = (w.0, r, w.2)
+remember useC r w = (w.0, w.1, r)
+remember op r w = w
+
+abbrev executePath : Policy → State → pending → Ops → Seq Sample
+executePath p x w [] = []
+executePath p x w (op ∷ ops) =
+    let e = eventFor op x.0 w.0 w.1 w.2 in
+    let y = step p x e in sample op e y.1 y.0.0 y.0.1 ∷ executePath p y.0 (remember op y.1 w) ops
+
+abbrev expand : Policy → Paths → Seq (Seq Sample)
+expand p [] = []
+expand p (ops ∷ rest) = executePath p initial (denied, denied, denied) ops ∷ expand p rest
+
+abbrev protectedPaths : Seq (Seq Sample)
+protectedPaths = expand both schedules
+
+abbrev ownerPaths : Seq (Seq Sample)
+ownerPaths = expand (rules on off) schedules
+
+abbrev keyPaths : Seq (Seq Sample)
+keyPaths = expand (rules off on) schedules
+
+abbrev tokenPaths : Seq (Seq Sample)
+tokenPaths = expand (rules off off) schedules

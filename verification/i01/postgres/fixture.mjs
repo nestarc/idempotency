@@ -11,10 +11,11 @@ export const fingerprint = 'same-request';
 
 // Use a different, pinned PostgreSQL backend for each worker and the observer.
 // The adapter uses only pool.query. Forward it to the worker's checked-out client.
-export async function fixture(t) {
+export async function fixture(t, { thirdWorker = false } = {}) {
   const connectionString = process.env.TEST_DATABASE_URL;
   assert.ok(connectionString, 'Set TEST_DATABASE_URL for a disposable database or use run.sh');
-  const pool = new Pool({ connectionString, max: 3, connectionTimeoutMillis: 5000 });
+  const size = thirdWorker ? 4 : 3;
+  const pool = new Pool({ connectionString, max: size, connectionTimeoutMillis: 5000 });
   const schema = 'i01_' + randomUUID().replaceAll('-', '');
   const clients = [];
   let initialized = false;
@@ -26,9 +27,9 @@ export async function fixture(t) {
       await pool.end();
     }
   });
-  for (let i = 0; i < 3; i++) clients.push(await pool.connect());
-  const [observer, a, b] = clients;
-  assert.equal(new Set(clients.map((db) => db.processID)).size, 3);
+  for (let i = 0; i < size; i++) clients.push(await pool.connect());
+  const [observer, a, b, c] = clients;
+  assert.equal(new Set(clients.map((db) => db.processID)).size, size);
   await observer.query('CREATE SCHEMA ' + schema);
   initialized = true;
   await Promise.all(
@@ -60,7 +61,7 @@ export async function fixture(t) {
   t.diagnostic(
     'PostgreSQL ' + version + ', backend PIDs ' + clients.map((db) => db.processID).join(', '),
   );
-  return { observer: worker(observer), A: worker(a), B: worker(b) };
+  return { observer: worker(observer), A: worker(a), B: worker(b), ...(c ? { C: worker(c) } : {}) };
 }
 
 export async function transaction(db, work) {
