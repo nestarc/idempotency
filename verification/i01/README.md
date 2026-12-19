@@ -141,3 +141,8 @@ business conflict. AnTT checked the lookup result and read count for
 217 PostgreSQL calls. A matching retry can recover a retained receipt
 without reacquiring the request key if access continues and the binding
 is visible within its read budget.
+
+[I01-7](budget/README.md) shares the read budget and absolute deadline
+across clients and server restarts. AnTT and PostgreSQL agreed on ten
+histories. Nine simultaneous clients shared three reservations, and
+the seven cases requiring manual review each created one ticket.

@@ -93,3 +93,16 @@ read every time. It stops at a finite budget when evidence is unavailable.
 node verification/i01/recovery/verify.mjs
 sh verification/i01/postgres/run.sh --recovery
 ```
+
+## I01-7 · Shared capacity, deadlines and manual review
+
+[Ten HTTP and PostgreSQL histories](i01/budget/README.md) checked how
+one retry budget survives competing clients, lost replies and forced
+server restarts. Reservations commit before recovery reads. Cases that
+expire or exhaust their last inconclusive attempt enter manual review
+once. The full experiment starts and stops local child servers.
+
+```sh
+node verification/i01/budget/verify.mjs
+sh verification/i01/postgres/run.sh --budget
+```

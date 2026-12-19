@@ -1,0 +1,283 @@
+-- One durable budget per recovery. Counts are remaining admissions.
+-- Timestamps are in a common clock domain. Sweep requires exclusive
+-- ownership after any previous actor has stopped.
+data Phase : Type 0 where
+  ready checking solved manual : Phase
+
+data Budget : Type 0 where
+  budget : N → N → Phase → Budget
+
+data Move : Type 0 where
+  admit sweep : N → Move
+  settleRead : N → Bit → Move
+  interrupt : Move
+
+abbrev earlier : N → N → Bit
+earlier t z = off
+earlier z (s d) = on
+earlier (s t) (s d) = earlier t d
+
+abbrev debit : N → N → Bit → Budget
+debit z d v = budget z d manual
+debit (s n) d on = budget n d checking
+debit (s n) d off = budget (s n) d manual
+
+abbrev retryPhase : N → Bit → Phase
+retryPhase z v = manual
+retryPhase (s n) on = ready
+retryPhase (s n) off = manual
+
+-- A conclusive last read may still settle before the deadline.
+abbrev outcome : N → Bit → Bit → Phase
+outcome n off r = manual
+outcome n on on = solved
+outcome n on off = retryPhase n on
+
+abbrev advance : Budget → Move → Budget
+advance b interrupt = b
+advance (budget n d ready) (admit t) = debit n d (earlier t d)
+advance b (admit t) = b
+advance (budget n d checking) (settleRead t r) = budget n d (outcome n (earlier t d) r)
+advance b (settleRead t r) = b
+advance (budget n d ready) (sweep t) = budget n d (retryPhase n (earlier t d))
+advance (budget n d checking) (sweep t) = budget n d (retryPhase n (earlier t d))
+advance b (sweep t) = b
+
+abbrev finalBudget : Budget → Seq Move → Budget
+finalBudget b [] = b
+finalBudget b (m ∷ ms) = finalBudget (advance b m) ms
+
+abbrev remaining : Budget → N
+remaining (budget n d f) = n
+
+abbrev deadline : Budget → N
+deadline (budget n d f) = d
+
+-- Count the observed ready-to-checking edges on admission requests.
+abbrev accepted : Move → Budget → Budget → Bit
+accepted (admit t) (budget n d ready) (budget k u checking) = on
+accepted m b c = off
+
+abbrev inc : Bit → N → N
+inc on n = s n
+inc off n = n
+
+abbrev admissions : Budget → Seq Move → N
+admissions b [] = z
+admissions b (m ∷ ms) = let c = advance b m in inc (accepted m b c) (admissions c ms)
+
+abbrev Accounted : Budget → Move → Budget → Type 0
+Accounted b m c =
+    Id N (inc (accepted m b c) (remaining c)) (remaining b) × Id N (deadline c) (deadline b)
+
+debit_check : (n d t : N) (v : Bit) → Accounted (budget n d ready) (admit t) (debit n d v)
+debit_check z d t v = (refl, refl)
+debit_check (s n) d t off = (refl, refl)
+debit_check (s n) d t on = (refl, refl)
+
+account_step : (b : Budget) (m : Move) → Accounted b m (advance b m)
+account_step b interrupt = (refl, refl)
+account_step (budget n d ready) (admit t) = debit_check n d t (earlier t d)
+account_step (budget n d checking) (admit t) = (refl, refl)
+account_step (budget n d solved) (admit t) = (refl, refl)
+account_step (budget n d manual) (admit t) = (refl, refl)
+account_step (budget n d ready) (settleRead t r) = (refl, refl)
+account_step (budget n d checking) (settleRead t r) = (refl, refl)
+account_step (budget n d solved) (settleRead t r) = (refl, refl)
+account_step (budget n d manual) (settleRead t r) = (refl, refl)
+account_step (budget n d ready) (sweep t) = (refl, refl)
+account_step (budget n d checking) (sweep t) = (refl, refl)
+account_step (budget n d solved) (sweep t) = (refl, refl)
+account_step (budget n d manual) (sweep t) = (refl, refl)
+
+add_charge : (v : Bit) (old next used left : N)
+    → Id N (inc v next) old
+    → Id N (plus used left) next
+    → Id N (plus (inc v used) left) old
+add_charge off old next used left h k = tr N (plus used left) (λ x. Id N x old) next k h
+add_charge on old next used left h k = tr N (plus used left) (λ x. Id N (s x) old) next k h
+
+-- Holds for every finite history, including duplicate or out-of-phase calls.
+conservation : (b : Budget) (ms : Seq Move)
+    → Id N (plus (admissions b ms) (remaining (finalBudget b ms))) (remaining b)
+conservation b [] = refl
+conservation b (m ∷ ms) =
+    let c = advance b m in
+    add_charge (accepted m b c) (remaining b) (remaining c) (admissions c ms)
+      (remaining (finalBudget c ms)) (account_step b m).0 (conservation c ms)
+
+part_fits : (x y : N) → Before x (s (plus x y))
+part_fits z y = tt
+part_fits (s x) y = part_fits x y
+
+within_budget : (b : Budget) (ms : Seq Move) → Before (admissions b ms) (s (remaining b))
+within_budget b ms =
+    let x = admissions b ms in
+    let y = remaining (finalBudget b ms) in
+    tr N (plus x y) (λ v. Before x (s v) → Before x (s (remaining b))) (remaining b)
+      (conservation b ms) (λ h. h) (part_fits x y)
+
+fixed_deadline : (b : Budget) (ms : Seq Move) → Id N (deadline (finalBudget b ms)) (deadline b)
+fixed_deadline b [] = refl
+fixed_deadline b (m ∷ ms) =
+    let c = advance b m in
+    tr N (deadline (finalBudget c ms)) (λ x. Id N x (deadline b)) (deadline c) (fixed_deadline c ms)
+      (account_step b m).1
+
+abbrev Terminal : Phase → Type 0
+Terminal solved = Unit {0}
+Terminal manual = Unit {0}
+Terminal f = ⊥
+
+terminal_step : (n d : N) (f : Phase) (m : Move)
+    → Terminal f
+    → Id Budget (advance (budget n d f) m) (budget n d f)
+terminal_step n d ready m h = absurd h
+terminal_step n d checking m h = absurd h
+terminal_step n d solved interrupt h = refl
+terminal_step n d solved (admit t) h = refl
+terminal_step n d solved (sweep t) h = refl
+terminal_step n d solved (settleRead t r) h = refl
+terminal_step n d manual interrupt h = refl
+terminal_step n d manual (admit t) h = refl
+terminal_step n d manual (sweep t) h = refl
+terminal_step n d manual (settleRead t r) h = refl
+
+terminal_forever : (n d : N) (f : Phase) (ms : Seq Move)
+    → Terminal f
+    → Id Budget (finalBudget (budget n d f) ms) (budget n d f)
+terminal_forever n d f [] h = refl
+terminal_forever n d f (m ∷ ms) h =
+    let b = budget n d f in
+    tr Budget (advance b m) (λ x. Id Budget (finalBudget x ms) b) b (terminal_step n d f m h)
+      (terminal_forever n d f ms h)
+
+-- An interruption after a committed transition never refunds a charge.
+lost_reply : (b : Budget) (m : Move) (ms : Seq Move)
+    → Id Budget (finalBudget b (m ∷ interrupt ∷ ms)) (finalBudget b (m ∷ ms))
+      × Id N (admissions b (m ∷ interrupt ∷ ms)) (admissions b (m ∷ ms))
+lost_reply b m ms = (refl, refl)
+
+no_double_admit :
+    (n d t : N) → Id Budget (advance (budget n d checking) (admit t)) (budget n d checking)
+no_double_admit n d t = refl
+
+time_left : (t d : N) → Before t d → Id Bit (earlier t d) on
+time_left t z h = absurd h
+time_left z (s d) h = refl
+time_left (s t) (s d) h = time_left t d h
+
+out_of_time : (t d : N) → Before d (s t) → Id Bit (earlier t d) off
+out_of_time t z h = refl
+out_of_time z (s d) h = absurd h
+out_of_time (s t) (s d) h = out_of_time t d h
+
+-- No new admission without capacity. The final charged attempt can
+-- still settle successfully, but only while the deadline is open.
+exhausted : (d t : N)
+    → Id Budget (advance (budget z d ready) (admit t)) (budget z d manual)
+      × Id Budget (advance (budget z d checking) (sweep t)) (budget z d manual)
+exhausted d t = (refl, refl)
+
+last_result : (d t : N)
+    → Before t d
+    → Id Budget (advance (budget z d checking) (settleRead t on)) (budget z d solved)
+      × Id Budget (advance (budget z d checking) (settleRead t off)) (budget z d manual)
+last_result d t h =
+    tr Bit (earlier t d)
+      (λ v.
+        Id Budget (budget z d (outcome z v on)) (budget z d solved)
+        × Id Budget (budget z d (outcome z v off)) (budget z d manual))
+      on (time_left t d h) (refl, refl)
+
+-- At or past the deadline, every active decision leads to manual review.
+abbrev TimedOut : N → N → Bit → Bit → Type 0
+TimedOut n d v r =
+    Id Budget (debit n d v) (budget n d manual)
+    × Id Budget (budget n d (outcome n v r)) (budget n d manual)
+    × Id Budget (budget n d (retryPhase n v)) (budget n d manual)
+
+closed_clock : (n d : N) (r : Bit) → TimedOut n d off r
+closed_clock z d r = (refl, refl, refl)
+closed_clock (s n) d r = (refl, refl, refl)
+
+abbrev DeadlineRule : N → N → N → Bit → Type 0
+DeadlineRule n d t r =
+    Id Budget (advance (budget n d ready) (admit t)) (budget n d manual)
+    × Id Budget (advance (budget n d checking) (settleRead t r)) (budget n d manual)
+    × Id Budget (advance (budget n d checking) (sweep t)) (budget n d manual)
+    × Id Budget (advance (budget n d ready) (sweep t)) (budget n d manual)
+
+deadline_rule : (n d t : N) (r : Bit) → Before d (s t) → DeadlineRule n d t r
+deadline_rule n d t r h =
+    let f =
+      tr Bit (earlier t d) (λ v. TimedOut n d v r) off (out_of_time t d h) (closed_clock n d r) in
+    (f.0, f.1, f.2, f.2)
+
+at_deadline : (n d : N) (r : Bit) → DeadlineRule n d d r
+at_deadline n d r = deadline_rule n d d r (reflexive d)
+
+-- Losing the final admission reply leaves a durable zero. A later
+-- exclusive sweep closes the case even before its deadline.
+last_crash : (d t u : N) (ms : Seq Move)
+    → Before t d
+    → Id Budget
+        (finalBudget (budget one d ready) (admit t ∷ interrupt ∷ sweep u ∷ ms))
+        (budget z d manual)
+last_crash d t u ms h =
+    tr Bit (earlier t d)
+      (λ v. Id Budget (finalBudget (debit one d v) (interrupt ∷ sweep u ∷ ms)) (budget z d manual))
+      on (time_left t d h) (terminal_forever z d manual ms tt)
+
+-- An early admission gives no right to publish a late answer.
+delayed_result : (n d t u : N) (ms : Seq Move)
+    → Before t d
+    → Before d (s u)
+    → Id Budget
+        (finalBudget (budget (s n) d ready) (admit t ∷ settleRead u on ∷ ms))
+        (budget n d manual)
+delayed_result n d t u ms h k =
+    tr Bit (earlier t d)
+      (λ v. Id Budget (finalBudget (debit (s n) d v) (settleRead u on ∷ ms)) (budget n d manual)) on
+      (time_left t d h)
+      (tr Budget (advance (budget n d checking) (settleRead u on))
+        (λ b. Id Budget (finalBudget b ms) (budget n d manual)) (budget n d manual)
+        (deadline_rule n d u on k).1 (terminal_forever n d manual ms tt))
+
+-- Count only transitions into manual. Rechecking a closed case creates no entry.
+abbrev outside : Budget → Bit
+outside (budget n d manual) = off
+outside b = on
+
+abbrev enter : Budget → Budget → Bit
+enter b (budget n d manual) = outside b
+enter b c = off
+
+abbrev entries : Budget → Seq Move → N
+entries b [] = z
+entries b (m ∷ ms) = let c = advance b m in inc (enter b c) (entries c ms)
+
+manual_no_entries : (n d : N) (ms : Seq Move) → Id N (entries (budget n d manual) ms) z
+manual_no_entries n d [] = refl
+manual_no_entries n d (m ∷ ms) =
+    let b = budget n d manual in
+    tr Budget (advance b m) (λ c. Id N (inc (enter b c) (entries c ms)) z) b
+      (terminal_step n d manual m tt) (manual_no_entries n d ms)
+
+single_edge : (v : Bit) → Before (inc v z) two
+single_edge off = tt
+single_edge on = tt
+
+count_edge : (b c : Budget) (ms : Seq Move)
+    → Before (entries c ms) two
+    → Before (inc (enter b c) (entries c ms)) two
+count_edge b (budget n d ready) ms h = h
+count_edge b (budget n d checking) ms h = h
+count_edge b (budget n d solved) ms h = h
+count_edge b (budget n d manual) ms h =
+    tr N (entries (budget n d manual) ms) (λ k. Before (inc (outside b) k) two) z
+      (manual_no_entries n d ms) (single_edge (outside b))
+
+at_most_one_entry : (b : Budget) (ms : Seq Move) → Before (entries b ms) two
+at_most_one_entry b [] = tt
+at_most_one_entry b (m ∷ ms) = count_edge b (advance b m) ms (at_most_one_entry (advance b m) ms)
