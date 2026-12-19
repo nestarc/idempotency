@@ -24,5 +24,19 @@ node --test verification/i01/*.test.mjs
 ```
 
 The memory comparison checks storage calls in one process. The business
-transactions are simulated. Real PostgreSQL races and formal proofs are
-separate follow-up work.
+transactions in that comparison are simulated.
+
+## I01-2 · PostgreSQL replay and concurrency
+
+All 48 schedule and policy combinations matched the model in PostgreSQL
+16.16. Five additional deadline and lock checks passed. See the
+[ordered results, assumptions and reproduction guide](i01/postgres/README.md).
+With Docker and development dependencies installed, run a disposable
+database from the repository root.
+
+```sh
+sh verification/i01/postgres/run.sh
+```
+
+The business policies live in the experiment. The package continues
+to enforce its storage contract. Formal proof is separate follow-up work.

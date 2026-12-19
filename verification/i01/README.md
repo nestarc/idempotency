@@ -114,7 +114,8 @@ conflicting commands, external services, arbitrary transaction overlaps
 and progress guarantees. No AnTT theorem or PostgreSQL execution is
 claimed for I01-1.
 
-I01-2 can replay the same orders against [PostgresStorage](../../src/storage/postgres.storage.ts#L138-L264)
-and an independent business ledger. Observe the request record, handler
-results and committed changes separately. In particular, check both sides
-of the pause between A's business commit and its response write.
+[I01-2](postgres/README.md) replayed the same orders against
+[PostgresStorage](../../src/storage/postgres.storage.ts#L138-L264) and a
+separate business ledger. All 48 runs matched, including pauses on both
+sides of A's business commit. Four additional lock orders and an exact
+deadline probe also passed.
