@@ -10,7 +10,9 @@ Express and Fastify, with Redis, PostgreSQL and in-memory storage adapters.
 [![node](https://img.shields.io/badge/node-22%20%7C%2024-brightgreen.svg)](https://nodejs.org/)
 [![NestJS](https://img.shields.io/badge/NestJS-10.x%20%7C%2011.x%20%7C%20%5E12.7.2-ea2845.svg)](https://nestjs.com/)
 
-> **Version 1.1.0** adds support for NestJS `^12.7.2` alongside NestJS 10 and 11.
+> **Version 1.2.0** adds [PostgreSQL processing leases](#guarding-business-writes-with-the-processing-lease).
+> Guard business writes in a managed transaction or join an existing transaction.
+> Upgrading from 1.1 requires no change to the request table.
 > Upgrading from 0.4 changes adapter imports, storage formats and
 > runtime support. Follow the [upgrade procedure](#upgrading-from-04-to-10)
 > before deploying. The [0.4.0 documentation](https://github.com/nestarc/idempotency/blob/v0.4.0/README.md)
@@ -45,11 +47,11 @@ message-broker consumers or background jobs.
 
 ## Install
 
-Install version 1.1 in a NestJS application running a
+Install version 1.2 in a NestJS application running a
 [supported Node and Nest version](#supported-versions).
 
 ```bash
-npm install '@nestarc/idempotency@^1.1.0'
+npm install '@nestarc/idempotency@^1.2.0'
 ```
 
 If you plan to use the Redis storage adapter, also install `ioredis`:
@@ -75,9 +77,9 @@ reflect-metadata and rxjs dependencies.
 
 | Import path | Public API | Additional dependency |
 | --- | --- | --- |
-| `@nestarc/idempotency` | Module, interceptor, decorator, MemoryStorage, tokens and common types | None beyond Nest peers |
+| `@nestarc/idempotency` | Module, interceptor, decorator, MemoryStorage, requireIdempotencyLease, IdempotencyLease, IdempotencyLeaseLostError, tokens and common types | None beyond Nest peers |
 | `@nestarc/idempotency/redis` | RedisStorage, RedisStorageOptions | `ioredis ^5` |
-| `@nestarc/idempotency/postgres` | PostgresStorage, PostgresStorageOptions, PostgresSweepService, SweepOptions | `pg ^8.11`, and `@types/pg ^8.11` for TypeScript |
+| `@nestarc/idempotency/postgres` | PostgresStorage, PostgresStorageOptions, PostgresLeaseTransaction, PostgresSweepService, SweepOptions | `pg ^8.11`, and `@types/pg ^8.11` for TypeScript |
 | `@nestarc/idempotency/sql/init.sql` | Schema file, located with `require.resolve()` | None |
 | `@nestarc/idempotency/package.json` | Package metadata | None |
 
@@ -94,7 +96,7 @@ The root also exports `IdempotencyKeyResolver`, `IdempotencyFingerprintInput`,
 
 ## Supported versions
 
-| Component | 1.1.0 support |
+| Component | 1.2.0 support |
 | --- | --- |
 | Node.js | 22 or 24; Node 20 is no longer supported |
 | NestJS | 10, 11 or `^12.7.2` with the matching Express or Fastify adapter |

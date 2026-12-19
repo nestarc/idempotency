@@ -2,9 +2,10 @@
 
 ## Decision
 
-Target **1.2.0** as an opt-in addition to 1.1.0. The version in the checkout
-is unchanged. The local build is a review artifact. Publication requires
-the versioned commit and fresh evidence from the release workflow.
+This pre-release review recommended **1.2.0** as an opt-in addition to 1.1.0.
+The measurements below precede the version bump. See the [release workflow
+runs](https://github.com/nestarc/idempotency/actions/workflows/release.yml)
+for the versioned artifact and its validation.
 
 The [I01 study](i01/completion.md) established two separate requirements.
 Check whether the **current attempt** can still write, and keep a durable
@@ -104,8 +105,7 @@ lifecycle cases and 13 real PostgreSQL lease cases, with zero skips or todos.
 
 The matrix ran on uncommitted changes with `--allow-dirty`. Only research
 files and the review report changed after the final matrix snapshot.
-A clean versioned release still needs CI. No tag, push or publication was
-performed.
+The local review did not publish or tag a release.
 
 Four additional local fault injections used disposable source copies. Each
 change caused its intended PostgreSQL assertion to fail. The unchanged

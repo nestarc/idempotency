@@ -6,6 +6,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-19
+
 ### Added
 
 - Expose `requireIdempotencyLease(request)` and an opaque single-use handle
@@ -14,6 +16,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   A lost lease rolls back guarded writes and raises `IdempotencyLeaseLostError`
   (409). Errors after claiming a lease retain the record for reconciliation.
   Existing handlers keep their cleanup behavior. No storage migration is required.
+- Include a [transaction example](https://github.com/nestarc/idempotency/blob/main/README.md#guarding-business-writes-with-the-processing-lease)
+  showing how a durable command receipt protects retries across HTTP keys
+  and cache expiry. The application owns the receipt and its retention.
 
 ## [1.1.0] - 2026-12-18
 
