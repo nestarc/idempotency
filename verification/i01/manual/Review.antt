@@ -1,0 +1,305 @@
+-- One tenant, command and manual case. Events serialize at the final
+-- locked checks. Each grant is relative to the approver's issuance.
+data Stage : Type 0 where
+  waiting approved rejected revoked executed : Stage
+
+data Grant : Type 0 where
+  valid absent replaced : Grant
+
+data Review : Type 0 where
+  review : Stage → Grant → Binding → Review
+
+data Op : Type 0 where
+  approve reject revoke withdraw reissue crash : Op
+  original rerun : N → N → Op
+
+abbrev changeGrant : Grant → Op → Grant
+changeGrant g withdraw = absent
+changeGrant g reissue = replaced
+changeGrant g e = g
+
+abbrev completedStage : Decision → Stage
+completedStage (inserted r) = executed
+completedStage (recovered a) = executed
+completedStage d = approved
+
+abbrev changeStage : Stage → Op → Decision → Stage
+changeStage waiting approve d = approved
+changeStage waiting reject d = rejected
+changeStage approved revoke d = revoked
+changeStage approved (rerun p r) d = completedStage d
+changeStage f e d = f
+
+-- A live request owner is assumed for original deliveries. The manual
+-- channel also needs a current approval. For all other events I01-5's
+-- refused branch leaves the command untouched.
+abbrev gate : Op → Grant → Stage → Lease
+gate (original p r) g f = processing one z
+gate (rerun p r) valid approved = processing one z
+gate e g f = vacant z
+
+abbrev inputs : Op → N × N
+inputs (original p r) = (p, r)
+inputs (rerun p r) = (p, r)
+inputs e = (z, z)
+
+abbrev business : Review → Op → Binding × Decision
+business (review f g b) e = attempt b (gate e g f) one (inputs e).0 (inputs e).1
+
+abbrev stepReview : Review → Op → Review
+stepReview (review f g b) e =
+    let y = business (review f g b) e in review (changeStage f e y.1) (changeGrant g e) y.0
+
+abbrev runReview : Review → Seq Op → Review
+runReview x [] = x
+runReview x (e ∷ es) = runReview (stepReview x e) es
+
+abbrev bindingOf : Review → Binding
+bindingOf (review f g b) = b
+
+-- Count actual insert decisions, including those of delayed originals.
+abbrev addWrite : Decision → N → N
+addWrite (inserted r) n = s n
+addWrite d n = n
+
+abbrev writes : Review → Seq Op → N
+writes x [] = z
+writes x (e ∷ es) = addWrite (business x e).1 (writes (stepReview x e) es)
+
+abbrev SafeEffects : Binding → Binding → N → Type 0
+SafeEffects fresh c n = Before n two
+SafeEffects (bound q a) c n = Id Binding c (bound q a) × Id N n z
+
+zero_or_one : (n : N) → Id N n z → Before (s n) two
+zero_or_one n h = tr N n (λ k. Before (s k) two) z h tt
+
+no_reinsert : (a n : N) (v : Bit) → Id N n z → Id N (addWrite (compareBound a v) n) z
+no_reinsert a n on h = h
+no_reinsert a n off h = h
+
+safe_effect_step : (b : Binding) (v : Bit) (p r : N) (c : Binding) (n : N)
+    → SafeEffects (resolveBinding b v p r).0 c n
+    → SafeEffects b c (addWrite (resolveBinding b v p r).1 n)
+safe_effect_step b off p r c n h = h
+safe_effect_step fresh on p r c n h = zero_or_one n h.1
+safe_effect_step (bound q a) on p r c n h = (h.0, no_reinsert a n (same q p) h.1)
+
+safe_effects : (x : Review) (es : Seq Op)
+    → SafeEffects (bindingOf x) (bindingOf (runReview x es)) (writes x es)
+safe_effects (review f g fresh) [] = tt
+safe_effects (review f g (bound q a)) [] = (refl, refl)
+safe_effects (review f g b) (e ∷ es) =
+    let y = stepReview (review f g b) e in
+    safe_effect_step b (live (gate e g f) one) (inputs e).0 (inputs e).1
+      (bindingOf (runReview y es)) (writes y es) (safe_effects y es)
+
+at_most_one_effect : (x : Review) (es : Seq Op) → Before (writes x es) two
+at_most_one_effect (review f g fresh) es = safe_effects (review f g fresh) es
+at_most_one_effect (review f g (bound q a)) es =
+    let x = review f g (bound q a) in
+    tr N (writes x es) (λ n. Before n two) z (safe_effects x es).1 tt
+
+immutable_receipt : (f : Stage) (g : Grant) (q a : N) (es : Seq Op)
+    → let x = review f g (bound q a) in
+      Id Binding (bindingOf (runReview x es)) (bound q a) × Id N (writes x es) z
+immutable_receipt f g q a es = safe_effects (review f g (bound q a)) es
+
+-- Count the first departure from waiting and the first entrance into
+-- executed. Show that neither milestone can be lost.
+data Mark : Type 0 where
+  decided performed : Mark
+
+abbrev past : Mark → Stage → Bit
+past decided waiting = off
+past decided f = on
+past performed executed = on
+past performed f = off
+
+abbrev markOf : Mark → Review → Bit
+markOf m (review f g b) = past m f
+
+abbrev countEdge : Bit → Bit → N → N
+countEdge off on n = s n
+countEdge a b n = n
+
+abbrev crossings : Mark → Review → Seq Op → N
+crossings m x [] = z
+crossings m x (e ∷ es) =
+    let y = stepReview x e in countEdge (markOf m x) (markOf m y) (crossings m y es)
+
+abbrev decisions : Review → Seq Op → N
+decisions = crossings decided
+
+abbrev executions : Review → Seq Op → N
+executions = crossings performed
+
+still_decided : (d : Decision) → Yes (past decided (completedStage d))
+still_decided (inserted r) = tt
+still_decided (recovered a) = tt
+still_decided conflict = tt
+still_decided refused = tt
+
+monotone : (m : Mark) (f : Stage) (e : Op) (d : Decision)
+    → Yes (past m f)
+    → Yes (past m (changeStage f e d))
+monotone decided waiting e d h = absurd h
+monotone decided approved approve d h = tt
+monotone decided approved reject d h = tt
+monotone decided approved revoke d h = tt
+monotone decided approved withdraw d h = tt
+monotone decided approved reissue d h = tt
+monotone decided approved crash d h = tt
+monotone decided approved (original p r) d h = tt
+monotone decided approved (rerun p r) d h = still_decided d
+monotone decided rejected e d h = tt
+monotone decided revoked e d h = tt
+monotone decided executed e d h = tt
+monotone performed executed e d h = tt
+monotone performed f e d h = absurd h
+
+abbrev Once : Bit → N → Type 0
+Once off n = Before n two
+Once on n = Id N n z
+
+once_edge : (v w : Bit) (n : N) → (Yes v → Yes w) → Once w n → Once v (countEdge v w n)
+once_edge off off n h k = k
+once_edge off on n h k = zero_or_one n k
+once_edge on off n h k = absurd (h tt)
+once_edge on on n h k = k
+
+once_empty : (v : Bit) → Once v z
+once_empty off = tt
+once_empty on = refl
+
+once_history : (m : Mark) (x : Review) (es : Seq Op) → Once (markOf m x) (crossings m x es)
+once_history m x [] = once_empty (markOf m x)
+once_history m (review f g b) (e ∷ es) =
+    let x = review f g b in
+    let y = stepReview x e in
+    once_edge (markOf m x) (markOf m y) (crossings m y es) (monotone m f e (business x e).1)
+      (once_history m y es)
+
+once_bound : (v : Bit) (n : N) → Once v n → Before n two
+once_bound off n h = h
+once_bound on n h = tr N n (λ k. Before k two) z h tt
+
+single_review :
+    (x : Review) (es : Seq Op) → Before (decisions x es) two × Before (executions x es) two
+single_review x es = (once_bound (markOf decided x) (decisions x es) (once_history decided x es),
+    once_bound (markOf performed x) (executions x es) (once_history performed x es))
+
+-- Withdrawing or replacing the original grant is irreversible for this
+-- case. A replacement issuance never authorizes the prior approval.
+abbrev Lost : Grant → Type 0
+Lost valid = ⊥
+Lost absent = Unit {0}
+Lost replaced = Unit {0}
+
+abbrev grantOf : Review → Grant
+grantOf (review f g b) = g
+
+lost_step : (g : Grant) (e : Op) → Lost g → Lost (changeGrant g e)
+lost_step g approve h = h
+lost_step g reject h = h
+lost_step g revoke h = h
+lost_step g withdraw h = tt
+lost_step g reissue h = tt
+lost_step g crash h = h
+lost_step g (original p r) h = h
+lost_step g (rerun p r) h = h
+
+lost_forever : (x : Review) (es : Seq Op) → Lost (grantOf x) → Lost (grantOf (runReview x es))
+lost_forever x [] h = h
+lost_forever (review f g b) (e ∷ es) h =
+    lost_forever (stepReview (review f g b) e) es (lost_step g e h)
+
+unchanged_stage : (f : Stage) (g : Grant) (b : Binding) (p r : N)
+    → Id Review (review (changeStage f (rerun p r) refused) g b) (review f g b)
+unchanged_stage waiting g b p r = refl
+unchanged_stage approved g b p r = refl
+unchanged_stage rejected g b p r = refl
+unchanged_stage revoked g b p r = refl
+unchanged_stage executed g b p r = refl
+
+deny_stale : (x : Review) (p r : N) → Lost (grantOf x) → Id Review (stepReview x (rerun p r)) x
+deny_stale (review f valid b) p r h = absurd h
+deny_stale (review f absent b) p r h = unchanged_stage f absent b p r
+deny_stale (review f replaced b) p r h = unchanged_stage f replaced b p r
+
+stale_approval : (x : Review) (es : Seq Op) (p r : N)
+    → Lost (grantOf x)
+    → let y = runReview x es in Id Review (stepReview y (rerun p r)) y
+stale_approval x es p r h = deny_stale (runReview x es) p r (lost_forever x es h)
+
+withdraw_and_reissue : (b : Binding) (es : Seq Op) (p r : N)
+    → let x = review approved valid b in
+      let y = runReview x (withdraw ∷ reissue ∷ es) in Id Review (stepReview y (rerun p r)) y
+withdraw_and_reissue b es p r = stale_approval (review approved absent b) (reissue ∷ es) p r tt
+
+-- A crash between serialized events preserves the last committed state.
+crash_stutters : (x : Review) → Id Review (stepReview x crash) x
+crash_stutters (review waiting g b) = refl
+crash_stutters (review approved g b) = refl
+crash_stutters (review rejected g b) = refl
+crash_stutters (review revoked g b) = refl
+crash_stutters (review executed g b) = refl
+
+manual_conflict : (q a p r : N)
+    → ¬ Id N q p
+    → let x = review approved valid (bound q a) in Id Review (stepReview x (rerun p r)) x
+manual_conflict q a p r h =
+    tr Bit (same q p)
+      (λ v.
+        Id Review (review (completedStage (compareBound a v)) valid (bound q a))
+          (review approved valid (bound q a)))
+      off (negative (same q p) (disagree q p h)) refl
+
+-- For equal content, both serial orders execute the action once. Whichever
+-- attempt won determines the retained result, even across a lost response.
+original_first : (p a r : N)
+    → let x = review waiting valid fresh in
+      Id Review
+        (runReview x [ approve, original p a, crash, rerun p r ])
+        (review executed valid (bound p a))
+original_first p a r =
+    tr Bit (same p p)
+      (λ v.
+        Id Review (review (completedStage (compareBound a v)) valid (bound p a))
+          (review executed valid (bound p a)))
+      on (positive (same p p) (self p)) refl
+
+manual_first : (p a r : N)
+    → let x = review waiting valid fresh in
+      Id Review
+        (runReview x [ approve, rerun p r, crash, original p a, rerun p a ])
+        (review executed valid (bound p r))
+manual_first p a r = refl
+
+-- Closing an action blocks its re-execution. Independent original
+-- deliveries may still update an empty binding.
+abbrev Closed : Review → Type 0
+Closed (review waiting g b) = ⊥
+Closed (review approved g b) = ⊥
+Closed x = Unit {0}
+
+closed_step : (x : Review) (e : Op) → Closed x → Closed (stepReview x e)
+closed_step (review waiting g b) e h = absurd h
+closed_step (review approved g b) e h = absurd h
+closed_step (review rejected g b) e h = tt
+closed_step (review revoked g b) e h = tt
+closed_step (review executed g b) e h = tt
+
+closed_denied : (x : Review) (p r : N) → Closed x → Id Review (stepReview x (rerun p r)) x
+closed_denied (review waiting valid b) p r h = absurd h
+closed_denied (review approved valid b) p r h = absurd h
+closed_denied (review rejected valid b) p r h = refl
+closed_denied (review revoked valid b) p r h = refl
+closed_denied (review executed valid b) p r h = refl
+closed_denied (review f absent b) p r h = deny_stale (review f absent b) p r tt
+closed_denied (review f replaced b) p r h = deny_stale (review f replaced b) p r tt
+
+closed_case : (x : Review) (es : Seq Op) (p r : N)
+    → Closed x
+    → let y = runReview x es in Id Review (stepReview y (rerun p r)) y
+closed_case x [] p r h = closed_denied x p r h
+closed_case x (e ∷ es) p r h = closed_case (stepReview x e) es p r (closed_step x e h)

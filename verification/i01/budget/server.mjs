@@ -2,12 +2,16 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
-import { handle, sweepAll } from './protocol.mjs';
 
 const { Client } = createRequire(import.meta.url)('pg');
 const schema = process.argv[2];
 assert.match(schema, /^i01_[0-9a-f]{32}$/);
 assert.ok(process.send && process.env.TEST_DATABASE_URL);
+// Only the driver can choose the handler and PostgreSQL role at startup.
+const mode = process.argv[4] ?? 'budget';
+assert.ok(mode === 'budget' || mode === 'manual');
+const { handle, sweepAll } =
+  mode === 'manual' ? await import('../manual/actions.mjs') : await import('./protocol.mjs');
 const secret = randomUUID();
 const gates = new Map();
 process.on('message', ({ release }) => gates.get(release)?.());
@@ -27,15 +31,16 @@ async function session(work) {
         schema +
         "; SET statement_timeout = '25s'; SET default_transaction_isolation = 'read committed'",
     );
+    if (mode === 'manual') await db.query('SET ROLE ' + schema + '_ops');
     return await work(db);
   } finally {
     await db.end();
   }
 }
 
-await session(sweepAll);
+if (mode === 'budget') await session(sweepAll);
 // A single designated server can also close idle cases without a caller.
-if (process.argv[3] === 'periodic') {
+if (mode === 'budget' && process.argv[3] === 'periodic') {
   async function sweep() {
     await session(sweepAll);
     setTimeout(sweep, 200);

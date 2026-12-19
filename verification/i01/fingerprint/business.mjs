@@ -33,56 +33,68 @@ async function lease(db, req) {
   return row;
 }
 
-async function commit(db, req, beforeCheck) {
+class LostOwnership extends Error {
+  constructor(trial) {
+    super('No current processing token');
+    this.trial = trial;
+  }
+}
+
+// The caller owns the transaction. A failed check must abort the entire
+// unit, including any Actions state change in the same transaction.
+export async function applyInTransaction(db, req, beforeCheck) {
   const candidate = {
     chargeId: randomUUID(),
     amount: req.body.amount,
     currency: req.body.currency,
   };
   const trial = { token: req.token, fingerprint: req.fingerprint, candidate };
-  const denied = new Error('No current processing token');
+
   async function authorize() {
     trial.lease = await lease(db, req);
     const row = trial.lease;
-    if (!row?.live || row.status !== 'PROCESSING' || row.token !== req.token) throw denied;
+    if (!row?.live || row.status !== 'PROCESSING' || row.token !== req.token)
+      throw new LostOwnership(trial);
   }
   const key = [req.body.tenant, req.body.command];
-  try {
-    return await transaction(db, async () => {
-      await db.query('SELECT key FROM idempotency_records WHERE key=$1 FOR UPDATE', [req.key]);
-      await authorize();
-      const insert = await db.query(
-        `INSERT INTO receipts(tenant,command,fingerprint,receipt,result)
+  await db.query('SELECT key FROM idempotency_records WHERE key=$1 FOR UPDATE', [req.key]);
+  await authorize();
+  const insert = await db.query(
+    `INSERT INTO receipts(tenant,command,fingerprint,receipt,result)
            VALUES($1,$2,$3,$4,$5)
            ON CONFLICT (tenant,command) DO NOTHING RETURNING result`,
-        [...key, req.fingerprint, candidate.chargeId, candidate],
-      );
-      let result;
-      if (insert.rowCount) {
-        result = insert.rows[0].result;
-        await db.query(
-          `INSERT INTO effects(tenant,command,worker,token,receipt) VALUES($1,$2,$3,$4,$5)`,
-          [...key, req.worker, req.token, result.chargeId],
-        );
-      } else {
-        // READ COMMITTED needs a fresh statement after waiting on an insert.
-        // A mismatch returns no result, and never changes the original row.
-        const prior = await db.query(
-          `SELECT CASE WHEN fingerprint=$3 THEN result END AS result
+    [...key, req.fingerprint, candidate.chargeId, candidate],
+  );
+  let result;
+  if (insert.rowCount) {
+    result = insert.rows[0].result;
+    await db.query(
+      `INSERT INTO effects(tenant,command,worker,token,receipt) VALUES($1,$2,$3,$4,$5)`,
+      [...key, req.worker, req.token, result.chargeId],
+    );
+  } else {
+    // READ COMMITTED needs a fresh statement after waiting on an insert.
+    // A mismatch returns no result, and never changes the original row.
+    const prior = await db.query(
+      `SELECT CASE WHEN fingerprint=$3 THEN result END AS result
              FROM receipts WHERE tenant=$1 AND command=$2`,
-          [...key, req.fingerprint],
-        );
-        assert.equal(prior.rowCount, 1);
-        result = prior.rows[0].result;
-      }
-      await beforeCheck?.();
-      await authorize();
-      if (result === null) return { ...trial, decision: 'conflict' };
-      return { ...trial, decision: insert.rowCount ? 'inserted' : 'recovered', result };
-    });
+      [...key, req.fingerprint],
+    );
+    assert.equal(prior.rowCount, 1);
+    result = prior.rows[0].result;
+  }
+  await beforeCheck?.();
+  await authorize();
+  if (result === null) return { ...trial, decision: 'conflict' };
+  return { ...trial, decision: insert.rowCount ? 'inserted' : 'recovered', result };
+}
+
+async function commit(db, req, beforeCheck) {
+  try {
+    return await transaction(db, () => applyInTransaction(db, req, beforeCheck));
   } catch (error) {
-    if (error !== denied) throw error;
-    return { ...trial, decision: 'refused' };
+    if (!(error instanceof LostOwnership)) throw error;
+    return { ...error.trial, decision: 'refused' };
   }
 }
 

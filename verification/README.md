@@ -106,3 +106,16 @@ once. The full experiment starts and stops local child servers.
 node verification/i01/budget/verify.mjs
 sh verification/i01/postgres/run.sh --budget
 ```
+
+## I01-8 · Concurrent manual decisions and delayed originals
+
+[Actions and Idempotency](i01/manual/README.md) shared a business receipt
+through 15 manual reviews and five forced HTTP server restarts. Every
+ticket had one decision. No command had two effects. AnTT checked ten
+claims and 27 PostgreSQL snapshots. The database test also requires a
+built Actions 0.2.0 checkout at `../actions` or `ACTIONS_DIR`.
+
+```sh
+node verification/i01/manual/verify.mjs
+sh verification/i01/postgres/run.sh --manual
+```

@@ -146,3 +146,9 @@ is visible within its read budget.
 across clients and server restarts. AnTT and PostgreSQL agreed on ten
 histories. Nine simultaneous clients shared three reservations, and
 the seven cases requiring manual review each created one ticket.
+
+[I01-8](manual/README.md) connects the resulting tickets to Actions.
+Three reviewers competed per ticket. The original and manual workers
+shared a durable receipt across five forced server restarts. AnTT and
+PostgreSQL agreed on all 27 snapshots, including authority withdrawal
+and reissue. Each command produced at most one business effect.

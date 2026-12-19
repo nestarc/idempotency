@@ -8,7 +8,8 @@ case "${1-}" in
   --fingerprint) set -- verification/i01/fingerprint/postgres.test.mjs ;;
   --recovery) set -- verification/i01/recovery/postgres.test.mjs ;;
   --budget) set -- verification/i01/budget/postgres.test.mjs ;;
-  *) echo 'Usage: sh verification/i01/postgres/run.sh [--paths|--fingerprint|--recovery|--budget]' >&2; exit 2 ;;
+  --manual) set -- verification/i01/manual/postgres.test.mjs ;;
+  *) echo 'Usage: sh verification/i01/postgres/run.sh [--paths|--fingerprint|--recovery|--budget|--manual]' >&2; exit 2 ;;
 esac
 POSTGRES_PASSWORD=$(node -p 'require("node:crypto").randomBytes(24).toString("hex")')
 export POSTGRES_PASSWORD
