@@ -1,0 +1,171 @@
+-- One fixed tenant and command. A binding outlives all request rows.
+-- Fingerprints and receipt IDs are opaque naturals. A live attempt
+-- uses the fingerprint of its own locked request row.
+data Binding : Type 0 where
+  fresh : Binding
+  bound : N → N → Binding
+
+data Decision : Type 0 where
+  inserted recovered : N → Decision
+  conflict refused : Decision
+
+abbrev compareBound : N → Bit → Decision
+compareBound a on = recovered a
+compareBound a off = conflict
+
+abbrev resolveBinding : Binding → Bit → N → N → Binding × Decision
+resolveBinding b off p r = (b, refused)
+resolveBinding fresh on p r = (bound p r, inserted r)
+resolveBinding (bound q a) on p r = (bound q a, compareBound a (same q p))
+
+-- One atomic transaction at the locked ownership check.
+abbrev attempt : Binding → Lease → N → N → N → Binding × Decision
+attempt b l t p r = resolveBinding b (live l t) p r
+
+-- Even a matching fingerprint gives an expired worker no result.
+refuse_invalid : (b : Binding) (l : Lease) (t p r : N)
+    → No (live l t)
+    → Id (Binding × Decision) (attempt b l t p r) (b, refused)
+refuse_invalid b l t p r h =
+    tr Bit (live l t) (λ v. Id (Binding × Decision) (resolveBinding b v p r) (b, refused)) off
+      (negative (live l t) h) refl
+
+bind_first : (l : Lease) (t p r : N)
+    → Yes (live l t)
+    → Id (Binding × Decision) (attempt fresh l t p r) (bound p r, inserted r)
+bind_first l t p r h =
+    tr Bit (live l t)
+      (λ v. Id (Binding × Decision) (resolveBinding fresh v p r) (bound p r, inserted r)) on
+      (positive (live l t) h) refl
+
+compare_live : (q a : N) (l : Lease) (t p r : N)
+    → Yes (live l t)
+    → Id (Binding × Decision) (attempt (bound q a) l t p r) (bound q a, compareBound a (same q p))
+compare_live q a l t p r h =
+    tr Bit (live l t)
+      (λ v.
+        Id (Binding × Decision) (resolveBinding (bound q a) v p r)
+          (bound q a, compareBound a (same q p)))
+      on (positive (live l t) h) refl
+
+recover_matching : (p a : N) (l : Lease) (t r : N)
+    → Yes (live l t)
+    → Id (Binding × Decision) (attempt (bound p a) l t p r) (bound p a, recovered a)
+recover_matching p a l t r h =
+    tr Bit (live l t)
+      (λ v. Id (Binding × Decision) (resolveBinding (bound p a) v p r) (bound p a, recovered a)) on
+      (positive (live l t) h)
+      (tr Bit (same p p)
+        (λ v. Id (Binding × Decision) (bound p a, compareBound a v) (bound p a, recovered a)) on
+        (positive (same p p) (self p)) refl)
+
+disagree : (q p : N) → ¬ Id N q p → No (same q p)
+disagree z z h = absurd (h refl)
+disagree z (s p) h = tt
+disagree (s q) z h = tt
+disagree (s q) (s p) h = disagree q p λ eq. h (tr N q (λ n. Id N (s n) (s p)) p eq refl)
+
+block_mismatch : (q a : N) (l : Lease) (t p r : N)
+    → Yes (live l t)
+    → ¬ Id N q p
+    → Id (Binding × Decision) (attempt (bound q a) l t p r) (bound q a, conflict)
+block_mismatch q a l t p r h d =
+    tr Bit (live l t)
+      (λ v. Id (Binding × Decision) (resolveBinding (bound q a) v p r) (bound q a, conflict)) on
+      (positive (live l t) h)
+      (tr Bit (same q p)
+        (λ v. Id (Binding × Decision) (bound q a, compareBound a v) (bound q a, conflict)) off
+        (negative (same q p) (disagree q p d)) refl)
+
+-- Each transaction may present an independent lease (e.g. a different
+-- idempotency key). Only the tenant and business command stay fixed.
+data Proposal : Type 0 where
+  propose : Lease → N → N → N → Proposal
+
+abbrev submit : Binding → Proposal → Binding × Decision
+submit b (propose l t p r) = attempt b l t p r
+
+abbrev Inserts : Decision → Type 0
+Inserts (inserted r) = Unit {0}
+Inserts d = ⊥
+
+-- Inspect actual insert replies throughout the suffix and the binding
+-- at its end. Any finite prefix may serve as the entire suffix.
+abbrev Frozen : N → N → Binding → Seq Proposal → Type 0
+Frozen q a b [] = Id Binding b (bound q a)
+Frozen q a b (x ∷ xs) = (¬ Inserts (submit b x).1) × Frozen q a (submit b x).0 xs
+
+compare_quiet : (a : N) (v : Bit) → ¬ Inserts (compareBound a v)
+compare_quiet a on h = h
+compare_quiet a off h = h
+
+unchanged : (q a p r : N) (v : Bit)
+    → (¬ Inserts (resolveBinding (bound q a) v p r).1)
+      × Id Binding (resolveBinding (bound q a) v p r).0 (bound q a)
+unchanged q a p r off = (λ h. h, refl)
+unchanged q a p r on = (compare_quiet a (same q p), refl)
+
+binding_stable : (q a : N) (xs : Seq Proposal) → Frozen q a (bound q a) xs
+binding_stable q a [] = refl
+binding_stable q a (propose l t p r ∷ xs) =
+    let keep = unchanged q a p r (live l t) in
+    (keep.0,
+      tr Binding (attempt (bound q a) l t p r).0 (λ b. Frozen q a b xs) (bound q a) keep.1
+        (binding_stable q a xs))
+
+insert_binds : (b : Binding) (v : Bit) (p r : N)
+    → Inserts (resolveBinding b v p r).1
+    → Id Binding (resolveBinding b v p r).0 (bound p r)
+insert_binds b off p r h = absurd h
+insert_binds fresh on p r h = refl
+insert_binds (bound q a) on p r h = absurd (compare_quiet a (same q p) h)
+
+single_insert : (b : Binding) (l : Lease) (t p r : N) (xs : Seq Proposal)
+    → Inserts (attempt b l t p r).1
+    → Frozen p r (attempt b l t p r).0 xs
+single_insert b l t p r xs h =
+    tr Binding (attempt b l t p r).0 (λ c. Frozen p r c xs) (bound p r)
+      (insert_binds b (live l t) p r h) (binding_stable p r xs)
+
+-- Once the completed response expires, a new owner still compares
+-- against the original fingerprint and can recover only that receipt.
+cache_expires : (g a n : N) → Id Lease (elapse (s n) (cached g a n)) (vacant g)
+cache_expires g a z = refl
+cache_expires g a (s n) = cache_expires g a n
+
+after_response_expiry : (g n d q a p r : N)
+    → let expired = (store (cached g a n) (wait (s n))).0 in
+      let next = (store expired (create d)).0 in
+      Id
+        (Binding × Decision)
+        (attempt (bound q a) next (s g) p r)
+        (bound q a, compareBound a (same q p))
+after_response_expiry g n d q a p r =
+    tr Lease (elapse (s n) (cached g a n))
+      (λ l.
+        Id (Binding × Decision) (attempt (bound q a) (store l (create d)).0 (s g) p r)
+          (bound q a, compareBound a (same q p)))
+      (vacant g) (cache_expires g a n)
+      (compare_live q a (processing (s g) d) (s g) p r (self (s g)))
+
+-- Pick either serial order of two contenders that still own their
+-- respective leases at the commit point. The first binds the command.
+serialized_pair : (l m : Lease) (t u p q a r : N)
+    → Yes (live l t)
+    → Yes (live m u)
+    → let first = attempt fresh l t p a in
+      Id
+        (Decision × (Binding × Decision))
+        (first.1, attempt first.0 m u q r)
+        (inserted a, (bound p a, compareBound a (same p q)))
+serialized_pair l m t u p q a r h k =
+    tr (Binding × Decision) (attempt fresh l t p a)
+      (λ first.
+        Id (Decision × (Binding × Decision)) (first.1, attempt first.0 m u q r)
+          (inserted a, (bound p a, compareBound a (same p q))))
+      (bound p a, inserted a) (bind_first l t p a h)
+      (tr (Binding × Decision) (attempt (bound p a) m u q r)
+        (λ second.
+          Id (Decision × (Binding × Decision)) (inserted a, second)
+            (inserted a, (bound p a, compareBound a (same p q))))
+        (bound p a, compareBound a (same p q)) (compare_live p a m u q r k) refl)

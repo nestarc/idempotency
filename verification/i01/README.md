@@ -130,3 +130,8 @@ All 1,132 PostgreSQL runs agreed with the model, including retries
 after one or two completed responses expired. In all 25 schedules
 with response expiry, the ownership-only policy produced duplicates.
 The combined policy recovered the original receipt in each case.
+
+[I01-5](fingerprint/README.md) binds each business key to the first
+committed fingerprint and result. All 32 PostgreSQL histories agreed
+with AnTT. With the binding retained, changing the request key or
+waiting for cache expiry did not permit a second effect.

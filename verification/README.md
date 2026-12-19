@@ -68,3 +68,16 @@ the comparison from the repository root.
 ```sh
 sh verification/i01/postgres/run.sh --paths
 ```
+
+## I01-5 · Durable fingerprints and concurrent retries
+
+[AnTT and PostgreSQL](i01/fingerprint/README.md) agreed on 119 business
+decisions across 32 histories. A live owner can recover the original
+result after response expiry when the fingerprint matches. A conflicting
+in-flight request can temporarily block a matching retry. The application
+retains the first fingerprint and result under the tenant and command.
+
+```sh
+node verification/i01/fingerprint/verify.mjs
+sh verification/i01/postgres/run.sh --fingerprint
+```

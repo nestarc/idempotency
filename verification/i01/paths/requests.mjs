@@ -34,19 +34,32 @@ export function silenceWarnings(t) {
 }
 
 function request(storage, rawKey, handle) {
+  return intercept(
+    storage,
+    rawKey,
+    { amount: 100 },
+    {
+      fingerprint: () => fingerprint,
+      processingTtl: processing,
+      ttl: retention,
+    },
+    handle,
+  );
+}
+
+// Shared Nest request boundary. Only I01-4 supplies a constant fingerprint.
+export function intercept(storage, rawKey, body, options, handle) {
   const interceptor = new IdempotencyInterceptor(new Reflector(), storage, {
     storage,
     scope: 'global',
-    fingerprint: () => fingerprint,
-    processingTtl: processing,
-    ttl: retention,
     replayHeaders: false,
+    ...options,
   });
   const req = {
     method: 'POST',
     originalUrl: '/charge',
     headers: { 'idempotency-key': rawKey },
-    body: { amount: 100 },
+    body,
   };
   const headers = {};
   const res = {
