@@ -13,7 +13,7 @@ export const changed = 1000000;
 export const digest = (command, value) =>
   fingerprintOf({ tenant: 't1', command, amount: value, currency: 'KRW' });
 
-export async function setup(t) {
+export async function setup(t, { mode = 'manual', install } = {}) {
   // Shut down paused children before the shared fixture tries to drop
   // relations that they may still hold locked on an assertion failure.
   const servers = new Set();
@@ -51,8 +51,9 @@ export async function setup(t) {
     GRANT UPDATE (lock_marker) ON operator_grants TO ${role};
     GRANT INSERT,UPDATE ON idempotency_records TO ${role};
   `);
+  await install?.(db, role);
   const boot = async () => {
-    const server = await start(t, schema, [], false, 'manual');
+    const server = await start(t, schema, [], false, mode);
     servers.add(server);
     return server;
   };
@@ -60,8 +61,8 @@ export async function setup(t) {
 }
 
 // Use the actual last read from I01-7, while the original may still be running.
-export async function open(ctx, command) {
-  const { db, server } = ctx;
+export async function enroll(ctx, command) {
+  const { db } = ctx;
   const fingerprint = digest(command, amount);
   await db.query(
     `INSERT INTO recovery_cases(tenant,command,fingerprint,cap,remaining,opened,deadline)
@@ -82,6 +83,12 @@ export async function open(ctx, command) {
     [command, ['worker', ...people]],
   );
   const data = { command, ticket: ticket.id, amount };
+  return { data, people };
+}
+
+export async function open(ctx, command) {
+  const { server } = ctx;
+  const { data, people } = await enroll(ctx, command);
   const proposals = await Promise.all(
     people.map(() => server.request({ op: 'propose', data }).reply),
   );

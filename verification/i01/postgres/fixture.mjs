@@ -41,22 +41,7 @@ export async function fixture(t, { thirdWorker = false } = {}) {
       ),
     ),
   );
-  await PostgresStorage.createSchema(observer);
-  await observer.query(`
-    CREATE TABLE receipts (
-      tenant text NOT NULL, command text NOT NULL,
-      receipt uuid NOT NULL DEFAULT gen_random_uuid(),
-      PRIMARY KEY (tenant, command)
-    );
-    CREATE TABLE effects (
-      seq bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-      tenant text NOT NULL, command text NOT NULL,
-      worker text NOT NULL, token uuid NOT NULL, receipt uuid NOT NULL UNIQUE
-    )`);
-  const worker = (db) => ({
-    db,
-    store: new PostgresStorage({ pool: { query: db.query.bind(db) } }),
-  });
+  await initialize(observer);
   const version = (await observer.query('SHOW server_version')).rows[0].server_version;
   t.diagnostic(
     'PostgreSQL ' + version + ', backend PIDs ' + clients.map((db) => db.processID).join(', '),
@@ -156,3 +141,22 @@ export async function waitUntil(db, column, seconds = 0) {
     [seconds],
   );
 }
+
+export async function initialize(observer) {
+  await PostgresStorage.createSchema(observer);
+  await observer.query(`
+    CREATE TABLE receipts (
+      tenant text NOT NULL, command text NOT NULL,
+      receipt uuid NOT NULL DEFAULT gen_random_uuid(),
+      PRIMARY KEY (tenant, command)
+    );
+    CREATE TABLE effects (
+      seq bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+      tenant text NOT NULL, command text NOT NULL,
+      worker text NOT NULL, token uuid NOT NULL, receipt uuid NOT NULL UNIQUE
+    )`);
+}
+export const worker = (db) => ({
+  db,
+  store: new PostgresStorage({ pool: { query: db.query.bind(db) } }),
+});

@@ -44,7 +44,7 @@ function post({ port, secret }, data) {
 }
 
 export async function start(t, schema, probes = [], periodic = false, mode = 'budget') {
-  assert.ok(mode === 'budget' || mode === 'manual');
+  assert.ok(['budget', 'manual', 'renewal', 'limits'].includes(mode));
   const child = fork(
     new URL('./server.mjs', import.meta.url),
     [schema, periodic ? 'periodic' : 'on-demand', mode],

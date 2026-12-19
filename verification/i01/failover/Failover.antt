@@ -1,0 +1,158 @@
+-- One committed command is sealed in an independent witness. The epoch
+-- belongs to the witness, never to a host name or a restored image.
+-- Each guarded operation runs under the witness lock. Its bit records
+-- exact agreement with the seal, including the original receipt.
+data Op : Type 0 where
+  promote retry : N → Bit → Op
+  offline unsafe : Op
+
+data Outcome : Type 0 where
+  promoted replayed refused inserted : Outcome
+
+abbrev gate : N → N → Bit → Bit
+gate g t off = off
+gate g t on = same t g
+
+abbrev activate : N → Bit → N × Outcome
+activate g on = (s g, promoted)
+activate g off = (g, refused)
+
+-- Use I01-3's keyed decision. Off conservatively models an empty
+-- local ledger, the case that would allow an unguarded second insert.
+abbrev image : Bit → Book
+image on = saved one
+image off = empty
+
+abbrev classify : Reply → Outcome
+classify (wrote r) = inserted
+classify (reused r) = replayed
+classify r = refused
+
+abbrev readImage : Bit → Bit → Outcome
+readImage exact permission = classify (decide on (image exact) two permission).1
+
+abbrev stepFailover : N → Op → N × Outcome
+stepFailover g (promote t exact) = activate g (gate g t exact)
+stepFailover g (retry t exact) = (g, readImage exact (gate g t exact))
+stepFailover g offline = (g, refused)
+stepFailover g unsafe = (g, readImage off on)
+
+abbrev addInsert : Outcome → N → N
+addInsert inserted n = s n
+addInsert d n = n
+
+abbrev monitor : N → Seq Op → N × N × Seq Outcome
+monitor g [] = (g, z, [])
+monitor g (e ∷ es) =
+    let y = stepFailover g e in
+    let rest = monitor y.0 es in (rest.0, addInsert y.1 rest.1, y.1 ∷ rest.2)
+
+abbrev Guarded : Seq Op → Type 0
+Guarded [] = Unit {0}
+Guarded (unsafe ∷ es) = ⊥
+Guarded (e ∷ es) = Guarded es
+
+safe_promotion : (g : N) (v : Bit) (n : N) → Id N n z → Id N (addInsert (activate g v).1 n) z
+safe_promotion g on n h = h
+safe_promotion g off n h = h
+
+safe_read : (v : Bit) (n : N) → Id N n z → Id N (addInsert (readImage on v) n) z
+safe_read on n h = h
+safe_read off n h = h
+
+no_duplicates : (g : N) (es : Seq Op) → Guarded es → Id N (monitor g es).1 z
+no_duplicates g [] h = refl
+no_duplicates g (promote t exact ∷ es) h =
+    let v = gate g t exact in
+    let u = (activate g v).0 in safe_promotion g v (monitor u es).1 (no_duplicates u es h)
+no_duplicates g (retry t on ∷ es) h = safe_read (same t g) (monitor g es).1 (no_duplicates g es h)
+no_duplicates g (retry t off ∷ es) h = no_duplicates g es h
+no_duplicates g (offline ∷ es) h = no_duplicates g es h
+no_duplicates g (unsafe ∷ es) h = absurd h
+
+abbrev Fenced : N → N → Bit → Type 0
+Fenced g t exact =
+    Id (N × Outcome) (stepFailover g (promote t exact)) (g, refused)
+    × Id (N × Outcome) (stepFailover g (retry t exact)) (g, refused)
+
+incomplete_refused : (g t : N) → Fenced g t off
+incomplete_refused g t = (refl, refl)
+
+witness_required : (g : N) → Id (N × Outcome) (stepFailover g offline) (g, refused)
+witness_required g = refl
+
+stale_refused : (t g : N) (exact : Bit) → Before t g → Fenced g t exact
+stale_refused t g off h = incomplete_refused g t
+stale_refused t g on h =
+    tr Bit (same t g)
+      (λ v.
+        Id (N × Outcome) (activate g v) (g, refused)
+        × Id (N × Outcome) (g, readImage on v) (g, refused))
+      off (negative (same t g) (different t g h)) (refl, refl)
+
+-- Every transition preserves or increases the epoch.
+advance_bound : (t g : N) (v : Bit) → Before t g → Before t (activate g v).0
+advance_bound t g on h = weaken t g h
+advance_bound t g off h = h
+
+older_stays_older : (t g : N) (es : Seq Op) → Before t g → Before t (monitor g es).0
+older_stays_older t g [] h = h
+older_stays_older t g (promote u exact ∷ es) h =
+    let v = gate g u exact in older_stays_older t (activate g v).0 es (advance_bound t g v h)
+older_stays_older t g (retry u exact ∷ es) h = older_stays_older t g es h
+older_stays_older t g (offline ∷ es) h = older_stays_older t g es h
+older_stays_older t g (unsafe ∷ es) h = older_stays_older t g es h
+
+nondecreasing : (g : N) (es : Seq Op) → Before g (s (monitor g es).0)
+nondecreasing z es = tt
+nondecreasing (s g) es = older_stays_older g (s g) es (reflexive g)
+
+stale_forever : (t g : N) (es : Seq Op) (exact : Bit) → Before t g → Fenced (monitor g es).0 t exact
+stale_forever t g es exact h = stale_refused t (monitor g es).0 exact (older_stays_older t g es h)
+
+exact_promotion : (g : N) → Id (N × Outcome) (stepFailover g (promote g on)) (s g, promoted)
+exact_promotion g =
+    tr Bit (same g g) (λ v. Id (N × Outcome) (activate g v) (s g, promoted)) on
+      (positive (same g g) (self g)) refl
+
+-- Fencing survives any subsequent promotion, including a return to
+-- the original physical site. Returning to that site cannot reuse g.
+promotion_fences :
+    (g : N) (es : Seq Op) (exact : Bit) → Fenced (monitor g (promote g on ∷ es)).0 g exact
+promotion_fences g es exact =
+    tr (N × Outcome) (stepFailover g (promote g on)) (λ y. Fenced (monitor y.0 es).0 g exact)
+      (s g, promoted) (exact_promotion g) (stale_forever g (s g) es exact (reflexive g))
+
+current_replay : (g : N)
+    → Id (Book × Reply) (decide on (image on) two (gate g g on)) (saved one, reused one)
+      × Id (N × Outcome) (stepFailover g (retry g on)) (g, replayed)
+current_replay g =
+    tr Bit (same g g)
+      (λ v.
+        Id (Book × Reply) (decide on (image on) two v) (saved one, reused one)
+        × Id (N × Outcome) (g, readImage on v) (g, replayed))
+      on (positive (same g g) (self g)) (refl, refl)
+
+promote_and_retry : (g : N)
+    → Id
+        (N × N × Seq Outcome)
+        (monitor g [ promote g on, retry (s g) on ])
+        (s g, z, [ promoted, replayed ])
+promote_and_retry g =
+    let t = s g in
+    tr (N × Outcome) (stepFailover g (promote g on))
+      (λ y.
+        let rest = monitor y.0 [ retry t on ] in
+        Id (N × N × Seq Outcome) (rest.0, addInsert y.1 rest.1, y.1 ∷ rest.2)
+          (t, z, [ promoted, replayed ]))
+      (t, promoted) (exact_promotion g)
+      (tr (N × Outcome) (stepFailover t (retry t on))
+        (λ y.
+          Id (N × N × Seq Outcome) (y.0, addInsert y.1 z, [ promoted, y.1 ])
+            (t, z, [ promoted, replayed ]))
+        (t, replayed) (current_replay t).1 refl)
+
+-- Negative control. Bypass the witness on an isolated empty clone.
+-- The insert repeats the effect of the already sealed command.
+unsafe_duplicate : (g : N) → Id (N × N × Seq Outcome) (monitor g [ unsafe ]) (g, one, [ inserted ])
+unsafe_duplicate g = refl

@@ -6,12 +6,12 @@ import { amount, changed, digest } from './fixture.mjs';
 
 // Read from a separate connection at a quiescent boundary or with every
 // writer stopped. No expected model state or counters feed these queries.
-export async function observe(ctx, c, ops) {
+export async function observe(ctx, c, ops, { businessKey = c.data.ticket } = {}) {
   const { db } = ctx;
   const { id, command, data } = c;
   const byCommand = async (sql) =>
     (await db.query(sql + " WHERE tenant='t1' AND command=$1", [command])).rows;
-  const tickets = await byCommand('SELECT * FROM manual_reviews');
+  const tickets = await byCommand('SELECT tenant,command,review_id,reason FROM manual_reviews');
   assert.deepEqual(tickets, [{ tenant: 't1', command, review_id: data.ticket, reason: 'limit' }]);
   const [budget] = await byCommand('SELECT phase,remaining,answer FROM recovery_cases');
   assert.deepEqual(budget, {
@@ -21,7 +21,7 @@ export async function observe(ctx, c, ops) {
   });
   const { rows: actions } = await db.query(
     "SELECT * FROM nestarc_actions WHERE tenant_id='t1' AND business_key=$1",
-    [data.ticket],
+    [businessKey],
   );
   assert.equal(actions.length, 1);
   const [action] = actions;
@@ -53,7 +53,7 @@ export async function observe(ctx, c, ops) {
   let grant = 'valid';
   if (approved) {
     const [b] = bindings;
-    assert.equal(b.generation_id, data.ticket);
+    assert.equal(b.generation_id, businessKey);
     assert.equal(b.approver_id, action.approver_id);
     assert.equal(events[1].performed_by, b.approver_id);
     if (!b.issuance) grant = 'absent';

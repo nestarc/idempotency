@@ -1,0 +1,148 @@
+-- One fixed tenant and command. The request cache is independent of
+-- the durable fingerprint. Closing admission is irreversible.
+data Retention : Type 0 where
+  fresh closed : Retention
+  full compact : N → Retention
+
+data Op : Type 0 where
+  deliver : N → Op
+  sweep redact retire erase : Op
+
+data Outcome : Type 0 where
+  inserted replayed unavailable conflict refused noop : Outcome
+
+-- First bit is equality, second bit indicates result availability.
+abbrev compare : Bit → Bit → Outcome
+compare on on = replayed
+compare on off = unavailable
+compare off v = conflict
+
+abbrev stepRetention : Retention → Op → Retention × Outcome
+stepRetention fresh (deliver p) = (full p, inserted)
+stepRetention (full q) (deliver p) = (full q, compare (same q p) on)
+stepRetention (compact q) (deliver p) = (compact q, compare (same q p) off)
+stepRetention closed (deliver p) = (closed, refused)
+stepRetention x sweep = (x, noop)
+stepRetention (full q) redact = (compact q, noop)
+stepRetention x redact = (x, noop)
+stepRetention x retire = (closed, noop)
+stepRetention closed erase = (closed, noop)
+stepRetention x erase = (fresh, noop)
+
+abbrev addInsert : Outcome → N → N
+addInsert inserted n = s n
+addInsert d n = n
+
+abbrev trace : Retention → Seq Op → Retention × N × Seq Outcome
+trace x [] = (x, z, [])
+trace x (e ∷ es) =
+    let y = stepRetention x e in
+    let rest = trace y.0 es in (rest.0, addInsert y.1 rest.1, y.1 ∷ rest.2)
+
+abbrev monitor : Seq Op → Retention × N × Seq Outcome
+monitor = trace fresh
+
+-- A compact receipt can reject a changed command but cannot replay a body.
+compact_match : (p : N)
+    → Id (Retention × Outcome) (stepRetention (compact p) (deliver p)) (compact p, unavailable)
+compact_match p =
+    tr Bit (same p p)
+      (λ b. Id (Retention × Outcome) (compact p, compare b off) (compact p, unavailable)) on
+      (positive (same p p) (self p)) refl
+
+compact_mismatch : (q p : N)
+    → No (same q p)
+    → Id (Retention × Outcome) (stepRetention (compact q) (deliver p)) (compact q, conflict)
+compact_mismatch q p h =
+    tr Bit (same q p)
+      (λ b. Id (Retention × Outcome) (compact q, compare b off) (compact q, conflict)) off
+      (negative (same q p) h) refl
+
+-- Even explicit deletion after closure cannot reopen admission.
+no_resurrection :
+    (es : Seq Op) → Id Retention (trace closed es).0 closed × Id N (trace closed es).1 z
+no_resurrection [] = (refl, refl)
+no_resurrection (deliver p ∷ es) = no_resurrection es
+no_resurrection (sweep ∷ es) = no_resurrection es
+no_resurrection (redact ∷ es) = no_resurrection es
+no_resurrection (retire ∷ es) = no_resurrection es
+no_resurrection (erase ∷ es) = no_resurrection es
+
+-- Exclude only deletion of a receipt while the command remains open.
+abbrev SafeMove : Retention → Op → Type 0
+SafeMove (full q) erase = ⊥
+SafeMove (compact q) erase = ⊥
+SafeMove x e = Unit {0}
+
+abbrev Safe : Retention → Seq Op → Type 0
+Safe x [] = Unit {0}
+Safe x (e ∷ es) = SafeMove x e × Safe (stepRetention x e).0 es
+
+-- Once redacted (off), the full result cannot return. Before retirement
+-- both forms preserve the fingerprint. Closure needs no retained payload.
+abbrev Keeps : N → Bit → Retention → Type 0
+Keeps q v fresh = ⊥
+Keeps q v (full p) = Yes v × Id N p q
+Keeps q v (compact p) = Id N p q
+Keeps q v closed = Unit {0}
+
+no_charge :
+    (equal available : Bit) (n : N) → Id N n z → Id N (addInsert (compare equal available) n) z
+no_charge on on n h = h
+no_charge on off n h = h
+no_charge off v n h = h
+
+closed_safe :
+    (q : N) (v : Bit) (es : Seq Op) → Keeps q v (trace closed es).0 × Id N (trace closed es).1 z
+closed_safe q v es =
+    let h = no_resurrection es in (tr Retention (trace closed es).0 (Keeps q v) closed h.0 tt, h.1)
+
+keep_history : (q : N) (v : Bit) (x : Retention) (es : Seq Op)
+    → Keeps q v x
+    → Safe x es
+    → Keeps q v (trace x es).0 × Id N (trace x es).1 z
+keep_history q v x [] h k = (h, refl)
+keep_history q v fresh es h k = absurd h
+keep_history q v closed es h k = closed_safe q v es
+keep_history q v (full p) (deliver r ∷ es) h k =
+    let tail = keep_history q v (full p) es h k.1 in
+    (tail.0, no_charge (same p r) on (trace (full p) es).1 tail.1)
+keep_history q v (compact p) (deliver r ∷ es) h k =
+    let tail = keep_history q v (compact p) es h k.1 in
+    (tail.0, no_charge (same p r) off (trace (compact p) es).1 tail.1)
+keep_history q v (full p) (sweep ∷ es) h k = keep_history q v (full p) es h k.1
+keep_history q v (compact p) (sweep ∷ es) h k = keep_history q v (compact p) es h k.1
+keep_history q v (full p) (redact ∷ es) h k = keep_history q v (compact p) es h.1 k.1
+keep_history q v (compact p) (redact ∷ es) h k = keep_history q v (compact p) es h k.1
+keep_history q v (full p) (retire ∷ es) h k = closed_safe q v es
+keep_history q v (compact p) (retire ∷ es) h k = closed_safe q v es
+keep_history q v (full p) (erase ∷ es) h k = absurd k.0
+keep_history q v (compact p) (erase ∷ es) h k = absurd k.0
+
+no_second_insert : (q : N) (es : Seq Op)
+    → Safe (full q) es
+    → Keeps q on (trace (full q) es).0 × Id N (trace (full q) es).1 z
+no_second_insert q es = keep_history q on (full q) es (tt, refl)
+
+redaction_persists : (q : N) (es : Seq Op)
+    → Safe (compact q) es
+    → Keeps q off (trace (compact q) es).0 × Id N (trace (compact q) es).1 z
+redaction_persists q es = keep_history q off (compact q) es refl
+
+at_most_one_effect : (es : Seq Op) → Safe fresh es → Before (monitor es).1 two
+at_most_one_effect [] h = tt
+at_most_one_effect (deliver q ∷ es) h =
+    tr N (trace (full q) es).1 (λ n. Before (s n) two) z (no_second_insert q es h.1).1 tt
+at_most_one_effect (sweep ∷ es) h = at_most_one_effect es h.1
+at_most_one_effect (redact ∷ es) h = at_most_one_effect es h.1
+at_most_one_effect (erase ∷ es) h = at_most_one_effect es h.1
+at_most_one_effect (retire ∷ es) h =
+    tr N (trace closed es).1 (λ n. Before n two) z (no_resurrection es).1 tt
+
+-- Without the marker even an identical retry is accepted as new.
+unsafe_duplicate : (p : N)
+    → Id
+        (Retention × N × Seq Outcome)
+        (monitor [ deliver p, sweep, redact, erase, deliver p ])
+        (full p, two, [ inserted, noop, noop, noop, inserted ])
+unsafe_duplicate p = refl

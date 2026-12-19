@@ -152,3 +152,14 @@ Three reviewers competed per ticket. The original and manual workers
 shared a durable receipt across five forced server restarts. AnTT and
 PostgreSQL agreed on all 27 snapshots, including authority withdrawal
 and reissue. Each command produced at most one business effect.
+
+[I01-9](renewal/README.md) gives an invalidated approval a fresh round.
+The command and its receipt stay fixed. AnTT proved conditional completion
+with finite stale traffic. PostgreSQL refused all 70 retired-round calls.
+The fixture keeps conflicts and missing authority unresolved.
+
+[I01-10](limits/README.md) caps replacement rounds and fixes the
+overall manual deadline. [I01-11](retention/README.md) checks cleanup
+and retirement. [I01-12](failover/README.md) restores a sealed batch
+with an independent witness. [I01-13](completion.md) collects the
+evidence, public package checks and limits on adoption.

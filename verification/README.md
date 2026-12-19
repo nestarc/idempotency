@@ -119,3 +119,46 @@ built Actions 0.2.0 checkout at `../actions` or `ACTIONS_DIR`.
 node verification/i01/manual/verify.mjs
 sh verification/i01/postgres/run.sh --manual
 ```
+
+## I01-9 · Reapproval after authority loss or expiry
+
+[The reapproval study](i01/renewal/README.md) retained one business
+identity across 22 approval rounds on 11 tickets. PostgreSQL refused 70
+calls for retired rounds. Nine tickets reached a manual resolution.
+A content conflict and missing authority each prevented one resolution.
+AnTT checked eight claims and 36 database snapshots. The full experiment
+uses the same built Actions 0.2.0 checkout as I01-8.
+
+```sh
+node verification/i01/renewal/verify.mjs
+sh verification/i01/postgres/run.sh --renewal
+```
+
+## I01-10 · Bounded manual review
+
+[Cap and deadline checks](i01/limits/README.md) covered two application
+servers and four forced restarts. Five cases entered terminal hold. A
+last eligible round could still finish with zero replacements left.
+
+## I01-11 · Response and key retention
+
+[Cleanup tests](i01/retention/README.md) distinguished replay, unavailable
+results, conflict and permanently closed admission. Removing the final
+marker for an open command reproduced a duplicate.
+
+## I01-12 · Restore and failover
+
+[Three PostgreSQL servers](i01/failover/README.md) preserved all 100
+effects in a sealed batch through A → B → A. Stale and incomplete
+restores failed validation.
+
+## I01-13 · Completion and product assessment
+
+See the [evidence and adoption limits](i01/completion.md) for the
+complete study. From the repository root, with Node 24, AnTT, Docker,
+installed development dependencies and a built Actions 0.2.0 sibling,
+run the sequence including the local package probe.
+
+```sh
+sh verification/i01/complete.sh
+```

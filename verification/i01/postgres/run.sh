@@ -8,8 +8,13 @@ case "${1-}" in
   --fingerprint) set -- verification/i01/fingerprint/postgres.test.mjs ;;
   --recovery) set -- verification/i01/recovery/postgres.test.mjs ;;
   --budget) set -- verification/i01/budget/postgres.test.mjs ;;
+  --adoption) set -- verification/i01/adoption/postgres.test.mjs ;;
+  --failover) exec node --test verification/i01/failover/postgres.test.mjs ;;
+  --retention) set -- verification/i01/retention/postgres.test.mjs ;;
+  --limits) set -- verification/i01/limits/postgres.test.mjs ;;
+  --renewal) set -- verification/i01/renewal/postgres.test.mjs ;;
   --manual) set -- verification/i01/manual/postgres.test.mjs ;;
-  *) echo 'Usage: sh verification/i01/postgres/run.sh [--paths|--fingerprint|--recovery|--budget|--manual]' >&2; exit 2 ;;
+  *) echo 'Usage: sh verification/i01/postgres/run.sh [--paths|--fingerprint|--recovery|--budget|--manual|--renewal|--limits|--retention|--failover|--adoption]' >&2; exit 2 ;;
 esac
 POSTGRES_PASSWORD=$(node -p 'require("node:crypto").randomBytes(24).toString("hex")')
 export POSTGRES_PASSWORD

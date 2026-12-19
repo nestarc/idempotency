@@ -9,9 +9,9 @@ assert.match(schema, /^i01_[0-9a-f]{32}$/);
 assert.ok(process.send && process.env.TEST_DATABASE_URL);
 // Only the driver can choose the handler and PostgreSQL role at startup.
 const mode = process.argv[4] ?? 'budget';
-assert.ok(mode === 'budget' || mode === 'manual');
+assert.ok(['budget', 'manual', 'renewal', 'limits'].includes(mode));
 const { handle, sweepAll } =
-  mode === 'manual' ? await import('../manual/actions.mjs') : await import('./protocol.mjs');
+  mode === 'budget' ? await import('./protocol.mjs') : await import('../' + mode + '/actions.mjs');
 const secret = randomUUID();
 const gates = new Map();
 process.on('message', ({ release }) => gates.get(release)?.());
@@ -31,14 +31,14 @@ async function session(work) {
         schema +
         "; SET statement_timeout = '25s'; SET default_transaction_isolation = 'read committed'",
     );
-    if (mode === 'manual') await db.query('SET ROLE ' + schema + '_ops');
+    if (mode !== 'budget') await db.query('SET ROLE ' + schema + '_ops');
     return await work(db);
   } finally {
     await db.end();
   }
 }
 
-if (mode === 'budget') await session(sweepAll);
+if (sweepAll) await session(sweepAll);
 // A single designated server can also close idle cases without a caller.
 if (mode === 'budget' && process.argv[3] === 'periodic') {
   async function sweep() {

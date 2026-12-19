@@ -18,8 +18,8 @@ const { PostgresActionStore, bindApproval } = actions('@nestarc/actions/postgres
 export const migration = (name) =>
   readFileSync(actions.resolve('@nestarc/actions/sql/' + name + '.sql'), 'utf8');
 
-const name = 'recovery.retry';
-const actor = {
+export const name = 'recovery.retry';
+export const actor = {
   tenantId: 't1',
   principalId: 'owner',
   agentId: 'worker',
@@ -98,9 +98,11 @@ class Retry {
 }
 Action({ name, mode: 'write', permission: name, parse })(Retry);
 
-function service(db, checkpoint) {
+export { ActionError };
+
+export function actionStore(db, checkpoint) {
   // One dedicated HTTP backend. The real store owns BEGIN/COMMIT/ROLLBACK.
-  const store = new PostgresActionStore({
+  return new PostgresActionStore({
     async connect() {
       return {
         release() {},
@@ -111,8 +113,12 @@ function service(db, checkpoint) {
       };
     },
   });
+}
+
+export function service(store, checkpoint, { generationId, ttlMs } = {}) {
   return new ActionsService([new Retry(checkpoint)], {
     store,
+    ttlMs,
     async authorize(check, tx) {
       assert.deepEqual(check.actor, actor);
       const writes = ['approve', 'reject', 'revoke', 'execute'].includes(check.phase);
@@ -128,7 +134,10 @@ function service(db, checkpoint) {
       if (check.phase === 'execute') await requireGrant(actor.agentId);
       const issuanceId = await requireGrant(check.approverId ?? actor.agentId);
       if (['approve', 'execute'].includes(check.phase)) {
-        await bindApproval(check, tx, { issuanceId, generationId: check.input.ticket });
+        await bindApproval(check, tx, {
+          issuanceId,
+          generationId: generationId ?? check.input.ticket,
+        });
       }
       if (writes) await checkpoint('authorized');
       return { allowed: true, version: 'one' };
@@ -143,7 +152,7 @@ export async function handle(db, input, checkpoint) {
     rows: [{ rls }],
   } = await db.query("SELECT row_security_active('nestarc_actions') AS rls");
   assert.ok(rls);
-  const svc = service(db, checkpoint);
+  const svc = service(actionStore(db, checkpoint), checkpoint);
   const { op, id, operator } = input;
   const human = { tenantId: actor.tenantId, approverId: operator };
   try {

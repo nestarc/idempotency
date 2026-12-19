@@ -1,0 +1,140 @@
+-- One durable case. Its remaining quota starts at the configured cap.
+-- The locked clock check classifies moves at or past the deadline as
+-- timeout. Only eligible pre-deadline renewals and executions reach
+-- renew or finishCase. Rejections and lost replies contribute idle.
+data Phase : Type 0 where
+  running heldLimit heldDeadline done : Phase
+
+data Limits : Type 0 where
+  limits : N → N → Phase → Limits
+
+data Move : Type 0 where
+  renew timeout finishCase idle : Move
+
+abbrev remaining : Limits → N
+remaining (limits n d f) = n
+
+abbrev deadline : Limits → N
+deadline (limits n d f) = d
+
+abbrev phase : Limits → Phase
+phase (limits n d f) = f
+
+abbrev debit : N → N → Limits
+debit z d = limits z d heldLimit
+debit (s n) d = limits n d running
+
+abbrev stepLimit : Limits → Move → Limits
+stepLimit (limits n d running) renew = debit n d
+stepLimit (limits n d running) timeout = limits n d heldDeadline
+stepLimit (limits n d running) finishCase = limits n d done
+stepLimit x m = x
+
+abbrev runLimit : Limits → Seq Move → Limits
+runLimit x [] = x
+runLimit x (m ∷ ms) = runLimit (stepLimit x m) ms
+
+-- Count successful renewals and executions by their committed transitions.
+abbrev renewed : Phase → Move → Phase → N → N
+renewed running renew running k = s k
+renewed f m g k = k
+
+abbrev completed : Phase → Phase → N → N
+completed running done k = s k
+completed f g k = k
+
+abbrev renewals : Limits → Seq Move → N
+renewals x [] = z
+renewals x (m ∷ ms) = let y = stepLimit x m in renewed (phase x) m (phase y) (renewals y ms)
+
+abbrev executions : Limits → Seq Move → N
+executions x [] = z
+executions x (m ∷ ms) = let y = stepLimit x m in completed (phase x) (phase y) (executions y ms)
+
+abbrev monitor : Limits → Seq Move → N × N × Phase × N × N
+monitor x ms =
+    let y = runLimit x ms in (remaining y, deadline y, phase y, renewals x ms, executions x ms)
+
+abbrev Terminal : Phase → Type 0
+Terminal running = ⊥
+Terminal f = Unit {0}
+
+terminal_forever : (n d : N) (f : Phase) (ms : Seq Move)
+    → Terminal f
+    → let x = limits n d f in
+      Id Limits (runLimit x ms) x × Id N (renewals x ms) z × Id N (executions x ms) z
+terminal_forever n d f [] h = (refl, refl, refl)
+terminal_forever n d running (m ∷ ms) h = absurd h
+terminal_forever n d heldLimit (m ∷ ms) h = terminal_forever n d heldLimit ms h
+terminal_forever n d heldDeadline (m ∷ ms) h = terminal_forever n d heldDeadline ms h
+terminal_forever n d done (m ∷ ms) h = terminal_forever n d done ms h
+
+-- Both holds are sticky. Expiry takes priority even at zero quota.
+timeout_holds : (n d : N) (ms : Seq Move)
+    → Id Limits (runLimit (limits n d running) (timeout ∷ ms)) (limits n d heldDeadline)
+timeout_holds n d ms = (terminal_forever n d heldDeadline ms tt).0
+
+exhausted_holds : (d : N) (ms : Seq Move)
+    → Id Limits (runLimit (limits z d running) (renew ∷ ms)) (limits z d heldLimit)
+exhausted_holds d ms = (terminal_forever z d heldLimit ms tt).0
+
+-- Induct over all finite histories, including arbitrary duplicate moves.
+abbrev Audit : Limits → Seq Move → Type 0
+Audit x ms =
+    Id N (plus (renewals x ms) (remaining (runLimit x ms))) (remaining x)
+    × Id N (deadline (runLimit x ms)) (deadline x)
+    × Before (executions x ms) two
+
+audit : (x : Limits) (ms : Seq Move) → Audit x ms
+audit x [] = (refl, refl, tt)
+audit (limits z d running) (renew ∷ ms) = audit (limits z d heldLimit) ms
+audit (limits (s n) d running) (renew ∷ ms) =
+    let y = limits n d running in
+    let h = audit y ms in
+    (tr N (plus (renewals y ms) (remaining (runLimit y ms))) (λ k. Id N (s k) (s n)) n h.0 refl,
+      h.1, h.2)
+audit (limits n d running) (finishCase ∷ ms) =
+    let y = limits n d done in
+    let h = audit y ms in
+    (h.0, h.1,
+      tr N (executions y ms) (λ k. Before (s k) two) z (terminal_forever n d done ms tt).2 tt)
+audit (limits n d running) (timeout ∷ ms) = audit (limits n d heldDeadline) ms
+audit (limits n d running) (idle ∷ ms) = audit (limits n d running) ms
+audit (limits n d heldLimit) (m ∷ ms) = audit (limits n d heldLimit) ms
+audit (limits n d heldDeadline) (m ∷ ms) = audit (limits n d heldDeadline) ms
+audit (limits n d done) (m ∷ ms) = audit (limits n d done) ms
+
+conservation : (x : Limits) (ms : Seq Move)
+    → Id N (plus (renewals x ms) (remaining (runLimit x ms))) (remaining x)
+conservation x ms = (audit x ms).0
+
+part_fits : (n k : N) → Before n (s (plus n k))
+part_fits z k = tt
+part_fits (s n) k = part_fits n k
+
+renewals_bounded : (x : Limits) (ms : Seq Move) → Before (renewals x ms) (s (remaining x))
+renewals_bounded x ms =
+    let n = renewals x ms in
+    let k = remaining (runLimit x ms) in
+    tr N (plus n k) (λ a. Before n (s a) → Before n (s (remaining x))) (remaining x)
+      (conservation x ms) (λ h. h) (part_fits n k)
+
+fixed_deadline : (x : Limits) (ms : Seq Move) → Id N (deadline (runLimit x ms)) (deadline x)
+fixed_deadline x ms = (audit x ms).1
+
+at_most_one_execution : (x : Limits) (ms : Seq Move) → Before (executions x ms) two
+at_most_one_execution x ms = (audit x ms).2
+
+-- Zero remaining quota blocks the next renewal. The last authorized
+-- action can still succeed in time, and the execution cannot repeat.
+last_execution : (d : N) (ms : Seq Move)
+    → let x = limits one d running in
+      let es = renew ∷ finishCase ∷ ms in
+      Id Limits (runLimit x es) (limits z d done)
+      × Id N (renewals x es) one
+      × Id N (executions x es) one
+last_execution d ms =
+    let y = limits z d done in
+    let h = terminal_forever z d done ms tt in
+    (h.0, tr N (renewals y ms) (λ n. Id N (s n) one) z h.1 refl,
+      tr N (executions y ms) (λ n. Id N (s n) one) z h.2 refl)

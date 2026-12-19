@@ -1,0 +1,322 @@
+-- One case and one immutable business key. Current approvals and manual
+-- executions include their authorization checks at the serialized step.
+data Stage : Type 0 where
+  pending approved invalid done : Stage
+
+data Renewal : Type 0 where
+  renewal : N → Stage → Binding → Renewal
+
+data Op : Type 0 where
+  approve invalidate renew executeAt original : N → Op
+  crash : Op
+
+abbrev epoch : Renewal → N
+epoch (renewal g f b) = g
+
+abbrev stage : Renewal → Stage
+stage (renewal g f b) = f
+
+abbrev receipt : Renewal → Binding
+receipt (renewal g f b) = b
+
+abbrev current : N → Op → Bit
+current g (approve t) = same t g
+current g (invalidate t) = same t g
+current g (renew t) = same t g
+current g (executeAt t) = same t g
+current g (original p) = on
+current g crash = off
+
+abbrev bumps : Bit → Stage → Op → Bit
+bumps on invalid (renew t) = on
+bumps v f e = off
+
+abbrev nextEpoch : N → Bit → N
+nextEpoch g on = s g
+nextEpoch g off = g
+
+abbrev settled : Decision → Stage
+settled (inserted r) = done
+settled (recovered a) = done
+settled d = approved
+
+abbrev nextStage : Bit → Stage → Op → Decision → Stage
+nextStage off f e d = f
+nextStage on pending (approve t) d = approved
+nextStage on pending (invalidate t) d = invalid
+nextStage on approved (invalidate t) d = invalid
+nextStage on approved (executeAt t) d = settled d
+nextStage on invalid (renew t) d = pending
+nextStage on f e d = f
+
+-- The manual plan requests fingerprint one. An independent original
+-- delivery may differ. Distinct candidate receipts identify the writer.
+abbrev inputs : Op → N × N
+inputs (original p) = (p, one)
+inputs e = (one, two)
+
+abbrev allowed : Bit → Stage → Op → Bit
+allowed on approved (executeAt t) = on
+allowed on f (original p) = on
+allowed v f e = off
+
+abbrev business : Renewal → Op → Bit → Binding × Decision
+business (renewal g f b) e v = resolveBinding b (allowed v f e) (inputs e).0 (inputs e).1
+
+abbrev advanceCase : Renewal → Op → Bit → Renewal
+advanceCase (renewal g f b) e v =
+    let y = business (renewal g f b) e v in
+    renewal (nextEpoch g (bumps v f e)) (nextStage v f e y.1) y.0
+
+abbrev stepRenewal : Renewal → Op → Renewal
+stepRenewal x e = advanceCase x e (current (epoch x) e)
+
+abbrev runRenewal : Renewal → Seq Op → Renewal
+runRenewal x [] = x
+runRenewal x (e ∷ es) = runRenewal (stepRenewal x e) es
+
+abbrev addWrite : Decision → N → N
+addWrite (inserted r) n = s n
+addWrite d n = n
+
+abbrev writes : Renewal → Seq Op → N
+writes x [] = z
+writes x (e ∷ es) = addWrite (business x e (current (epoch x) e)).1 (writes (stepRenewal x e) es)
+
+abbrev entered : Stage → Stage → N → N
+entered done done n = n
+entered done f n = s n
+entered y f n = n
+
+abbrev executions : Renewal → Seq Op → N
+executions x [] = z
+executions x (e ∷ es) = let y = stepRenewal x e in entered (stage y) (stage x) (executions y es)
+
+abbrev monitor : Renewal → Seq Op → N × Stage × Binding × N × N
+monitor x es =
+    let y = runRenewal x es in (epoch y, stage y, receipt y, writes x es, executions x es)
+
+-- Count I01-5 insert decisions, independent of manual success replies.
+abbrev SafeEffects : Binding → Binding → N → Type 0
+SafeEffects fresh c n = Before n two
+SafeEffects (bound q a) c n = Id Binding c (bound q a) × Id N n z
+
+no_reinsert : (a n : N) (v : Bit) → Id N n z → Id N (addWrite (compareBound a v) n) z
+no_reinsert a n on h = h
+no_reinsert a n off h = h
+
+safe_step : (b : Binding) (v : Bit) (p r : N) (c : Binding) (n : N)
+    → SafeEffects (resolveBinding b v p r).0 c n
+    → SafeEffects b c (addWrite (resolveBinding b v p r).1 n)
+safe_step b off p r c n h = h
+safe_step fresh on p r c n h = tr N n (λ k. Before (s k) two) z h.1 tt
+safe_step (bound q a) on p r c n h = (h.0, no_reinsert a n (same q p) h.1)
+
+safe_effects :
+    (x : Renewal) (es : Seq Op) → SafeEffects (receipt x) (receipt (runRenewal x es)) (writes x es)
+safe_effects (renewal g f fresh) [] = tt
+safe_effects (renewal g f (bound q a)) [] = (refl, refl)
+safe_effects (renewal g f b) (e ∷ es) =
+    let y = stepRenewal (renewal g f b) e in
+    safe_step b (allowed (current g e) f e) (inputs e).0 (inputs e).1 (receipt (runRenewal y es))
+      (writes y es) (safe_effects y es)
+
+at_most_one_effect : (x : Renewal) (es : Seq Op) → Before (writes x es) two
+at_most_one_effect (renewal g f fresh) es = safe_effects (renewal g f fresh) es
+at_most_one_effect (renewal g f (bound q a)) es =
+    let x = renewal g f (bound q a) in
+    tr N (writes x es) (λ n. Before n two) z (safe_effects x es).1 tt
+
+immutable_receipt : (g : N) (f : Stage) (q a : N) (es : Seq Op)
+    → let x = renewal g f (bound q a) in
+      Id Binding (receipt (runRenewal x es)) (bound q a) × Id N (writes x es) z
+immutable_receipt g f q a es = safe_effects (renewal g f (bound q a)) es
+
+-- Once done, all suffixes leave the generation and stage unchanged.
+abbrev Terminal : N → Renewal → Seq Op → Type 0
+Terminal g x es =
+    Id N (epoch (runRenewal x es)) g
+    × Id Stage (stage (runRenewal x es)) done
+    × Id N (entered (stage x) done (executions x es)) z
+
+done_step : (g : N) (b : Binding) (e : Op) (v : Bit)
+    → let x = renewal g done b in Id Renewal (advanceCase x e v) (renewal g done (business x e v).0)
+done_step g b e off = refl
+done_step g b e on = refl
+
+terminal_forever : (g : N) (b : Binding) (es : Seq Op)
+    → let x = renewal g done b in
+      Id N (epoch (runRenewal x es)) g
+      × Id Stage (stage (runRenewal x es)) done
+      × Id N (executions x es) z
+terminal_forever g b [] = (refl, refl, refl)
+terminal_forever g b (e ∷ es) =
+    let x = renewal g done b in
+    let c = (business x e (current g e)).0 in
+    tr Renewal (stepRenewal x e) (λ y. Terminal g y es) (renewal g done c)
+      (done_step g b e (current g e)) (terminal_forever g c es)
+
+enter_once : (f : Stage) (n : N) → Id N n z → Before (entered done f n) two
+enter_once done n h = tr N n (λ k. Before k two) z h tt
+enter_once pending n h = tr N n (λ k. Before (s k) two) z h tt
+enter_once approved n h = tr N n (λ k. Before (s k) two) z h tt
+enter_once invalid n h = tr N n (λ k. Before (s k) two) z h tt
+
+count_edge : (f : Stage) (y : Renewal) (es : Seq Op)
+    → Before (executions y es) two
+    → Before (entered (stage y) f (executions y es)) two
+count_edge f (renewal g pending b) es h = h
+count_edge f (renewal g approved b) es h = h
+count_edge f (renewal g invalid b) es h = h
+count_edge f (renewal g done b) es h =
+    enter_once f (executions (renewal g done b) es) (terminal_forever g b es).2
+
+at_most_one_execution : (x : Renewal) (es : Seq Op) → Before (executions x es) two
+at_most_one_execution x [] = tt
+at_most_one_execution x (e ∷ es) =
+    let y = stepRenewal x e in count_edge (stage x) y es (at_most_one_execution y es)
+
+-- Only an original delivery lacks a generation check. A crash stutters.
+abbrev Stale : N → Op → Type 0
+Stale g (approve t) = Before t g
+Stale g (invalidate t) = Before t g
+Stale g (renew t) = Before t g
+Stale g (executeAt t) = Before t g
+Stale g (original p) = ⊥
+Stale g crash = Unit {0}
+
+stale_off : (g : N) (e : Op) → Stale g e → No (current g e)
+stale_off g (approve t) h = different t g h
+stale_off g (invalidate t) h = different t g h
+stale_off g (renew t) h = different t g h
+stale_off g (executeAt t) h = different t g h
+stale_off g (original p) h = absurd h
+stale_off g crash h = tt
+
+stale_inert : (x : Renewal) (e : Op) → Stale (epoch x) e → Id Renewal (stepRenewal x e) x
+stale_inert (renewal g f b) e h =
+    let x = renewal g f b in
+    tr Bit (current g e) (λ v. Id Renewal (advanceCase x e v) x) off
+      (negative (current g e) (stale_off g e h)) refl
+
+stale_later : (g : N) (e : Op) (v : Bit) → Stale g e → Stale (nextEpoch g v) e
+stale_later g e off h = h
+stale_later g (approve t) on h = weaken t g h
+stale_later g (invalidate t) on h = weaken t g h
+stale_later g (renew t) on h = weaken t g h
+stale_later g (executeAt t) on h = weaken t g h
+stale_later g (original p) on h = absurd h
+stale_later g crash on h = tt
+
+stale_forever : (x : Renewal) (es : Seq Op) (e : Op)
+    → Stale (epoch x) e
+    → let y = runRenewal x es in Id Renewal (stepRenewal y e) y
+stale_forever x [] e h = stale_inert x e h
+stale_forever (renewal g f b) (u ∷ us) e h =
+    stale_forever (stepRenewal (renewal g f b) u) us e (stale_later g e (bumps (current g u) f u) h)
+
+-- Even current approvals and execution requests cannot revive an invalid
+-- generation. Only a successful renewal can publish the next generation.
+abbrev Ignored : N → Stage → Op → Type 0
+Ignored g invalid (approve t) = Unit {0}
+Ignored g invalid (invalidate t) = Unit {0}
+Ignored g invalid (executeAt t) = Unit {0}
+Ignored g f e = Stale g e
+
+casesBit : (P : Bit → Type 0) → P on → P off → (v : Bit) → P v
+casesBit P a b on = a
+casesBit P a b off = b
+
+ignored_step : (g : N) (f : Stage) (b : Binding) (e : Op)
+    → Ignored g f e
+    → Id Renewal (stepRenewal (renewal g f b) e) (renewal g f b)
+ignored_step g pending b e h = stale_inert (renewal g pending b) e h
+ignored_step g approved b e h = stale_inert (renewal g approved b) e h
+ignored_step g done b e h = stale_inert (renewal g done b) e h
+ignored_step g invalid b (approve t) h =
+    let x = renewal g invalid b in
+    casesBit (λ v. Id Renewal (advanceCase x (approve t) v) x) refl refl (same t g)
+ignored_step g invalid b (invalidate t) h =
+    let x = renewal g invalid b in
+    casesBit (λ v. Id Renewal (advanceCase x (invalidate t) v) x) refl refl (same t g)
+ignored_step g invalid b (executeAt t) h =
+    let x = renewal g invalid b in
+    casesBit (λ v. Id Renewal (advanceCase x (executeAt t) v) x) refl refl (same t g)
+ignored_step g invalid b (renew t) h = stale_inert (renewal g invalid b) (renew t) h
+ignored_step g invalid b (original p) h = absurd h
+ignored_step g invalid b crash h = refl
+
+abbrev Noise : N → Stage → Seq Op → Type 0
+Noise g f [] = Unit {0}
+Noise g f (e ∷ es) = Ignored g f e × Noise g f es
+
+abbrev prepend : Seq Op → Seq Op → Seq Op
+prepend [] ys = ys
+prepend (e ∷ es) ys = e ∷ prepend es ys
+
+skip_noise : (g : N) (f : Stage) (b : Binding) (xs ys : Seq Op) (target : Renewal)
+    → Noise g f xs
+    → Id Renewal (runRenewal (renewal g f b) ys) target
+    → Id Renewal (runRenewal (renewal g f b) (prepend xs ys)) target
+skip_noise g f b [] ys target h k = k
+skip_noise g f b (e ∷ es) ys target h k =
+    let x = renewal g f b in
+    tr Renewal (stepRenewal x e) (λ y. Id Renewal (runRenewal y (prepend es ys)) target) x
+      (ignored_step g f b e h.0) (skip_noise g f b es ys target h.1 k)
+
+-- Four arbitrary finite gaps around the three necessary authorized
+-- commits. No fairness or permission to guess a future generation.
+abbrev Gaps : N → Seq Op → Seq Op → Seq Op → Seq Op → Type 0
+Gaps g w x y zt =
+    Noise g invalid w × Noise (s g) pending x × Noise (s g) approved y × Noise (s g) done zt
+
+abbrev schedule : N → Seq Op → Seq Op → Seq Op → Seq Op → Seq Op
+schedule g w x y zt =
+    prepend w (renew g ∷ prepend x (approve (s g) ∷ prepend y (executeAt (s g) ∷ prepend zt [])))
+
+progress : (g : N) (b c : Binding) (w x y zt : Seq Op)
+    → Gaps g w x y zt
+    → Id Renewal
+        (advanceCase (renewal (s g) approved b) (executeAt (s g)) on)
+        (renewal (s g) done c)
+    → Id Renewal (runRenewal (renewal g invalid b) (schedule g w x y zt)) (renewal (s g) done c)
+progress g b c w x y zt h finishCase =
+    let u = s g in
+    let target = renewal u done c in
+    let tail = prepend zt [] in
+    let afterApprove = prepend y (executeAt u ∷ tail) in
+    let afterRenew = prepend x (approve u ∷ afterApprove) in
+    let completeCase =
+      tr Renewal (advanceCase (renewal u approved b) (executeAt u) on)
+        (λ a. Id Renewal (runRenewal a tail) target) target finishCase
+        (skip_noise u done c zt [] target h.3 refl) in
+    let last = skip_noise u approved b y (executeAt u ∷ tail) target h.2 (
+      tr Bit (same u u)
+        (λ v.
+          Id Renewal (runRenewal (advanceCase (renewal u approved b) (executeAt u) v) tail) target)
+        on (positive (same u u) (self u)) completeCase) in
+    let middle = skip_noise u pending b x (approve u ∷ afterApprove) target h.1 (
+      tr Bit (same u u)
+        (λ v.
+          Id Renewal (runRenewal (advanceCase (renewal u pending b) (approve u) v) afterApprove)
+            target)
+        on (positive (same u u) (self u)) last) in
+    skip_noise g invalid b w (renew g ∷ afterRenew) target h.0 (
+      tr Bit (same g g)
+        (λ v.
+          Id Renewal (runRenewal (advanceCase (renewal g invalid b) (renew g) v) afterRenew) target)
+        on (positive (same g g) (self g)) middle)
+
+progress_fresh : (g : N) (w x y zt : Seq Op)
+    → Gaps g w x y zt
+    → Id Renewal
+        (runRenewal (renewal g invalid fresh) (schedule g w x y zt))
+        (renewal (s g) done (bound one two))
+progress_fresh g w x y zt h = progress g fresh (bound one two) w x y zt h refl
+
+progress_matching : (g a : N) (w x y zt : Seq Op)
+    → Gaps g w x y zt
+    → Id Renewal
+        (runRenewal (renewal g invalid (bound one a)) (schedule g w x y zt))
+        (renewal (s g) done (bound one a))
+progress_matching g a w x y zt h = progress g (bound one a) (bound one a) w x y zt h refl
