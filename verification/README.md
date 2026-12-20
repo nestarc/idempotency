@@ -20,6 +20,8 @@ for the scope of the executable checks.
 
 See the [PostgreSQL lease API and release review](postgres-lease-release.md)
 for the opt-in implementation that followed the 1.1.0 research.
+The [1.2.0 final report](releases/1.2.0.md) matches the CI and release archive
+to the npm download and provenance statement.
 
 ## I01 · What can an expired worker change after takeover?
 
