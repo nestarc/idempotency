@@ -1,5 +1,11 @@
 # Idempotency verification
 
+**Verification policy (2026-12-20).** Nestarc has stopped adopting Rattle and AnTT.
+Use independent tests for new work. Preserve the I01 sources, proofs,
+counterexamples and run records. The original instructions below describe
+historical experiments. Replaying I01 proofs and generated PostgreSQL comparisons
+still requires AnTT.
+
 See the [PostgreSQL lease API and release review](postgres-lease-release.md)
 for the opt-in implementation that followed the 1.1.0 research.
 
