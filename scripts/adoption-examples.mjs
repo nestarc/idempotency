@@ -14,10 +14,10 @@ for (const name of ['TEST_DATABASE_URL', 'TEST_REDIS_URL']) {
 const commands = [
   [
     'test', '--', '--runInBand',
-    'test/regression/postgres-sweep-wiring.spec.ts',
-    'test/regression/adoption-migration.spec.ts',
+    'tests/regression/postgres-sweep-wiring.spec.ts',
+    'tests/regression/adoption-migration.spec.ts',
   ],
-  ['run', 'test:e2e', '--', 'test/e2e/adoption-recipes.e2e-spec.ts'],
+  ['run', 'test:e2e', '--', 'tests/e2e/adoption-recipes.e2e-spec.ts'],
   ['run', 'test:consumers'],
 ];
 for (const args of commands) {

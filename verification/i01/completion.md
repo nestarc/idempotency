@@ -32,7 +32,7 @@ No release or migration accompanies this assessment.
 | [I01-10](limits/README.md)           | Six tickets, four process kills, five holds and one completion. Eight claims and 13 projections passed.                                                                                                   |
 | [I01-11](retention/README.md)        | Seven protected histories and one unsafe deletion control. Seven claims and nine projections passed.                                                                                                      |
 | [I01-12](failover/README.md)         | A sealed batch of 100 effects survived two ownership changes. Eleven claims and 13 projections passed. An unsafe restore repeated an effect.                                                              |
-| [I01-13](adoption/postgres.test.mjs) | A local npm tarball exposed the documented PostgreSQL adapter. The former token failed after takeover. Two distinct request keys could both be acquired and a host unique constraint admitted one effect. |
+| [I01-13](adoption/postgres.integration.mjs) | A local npm tarball exposed the documented PostgreSQL adapter. The former token failed after takeover. Two distinct request keys could both be acquired and a host unique constraint admitted one effect. |
 
 The final three proof extensions checked 26 named claims and 35 projections.
 Ten altered projections were rejected. These are separate theorems over
@@ -105,7 +105,7 @@ with `--limits`, `--retention` and `--failover` on
 [the database runner](postgres/run.sh). Use `--adoption` for the tarball
 probe.
 
-Separate [repository checks](../../test/README.md) used real temporary
+Separate [repository checks](../../tests/README.md) used real temporary
 PostgreSQL and Redis services with `S5_REQUIRE_REAL_STORAGE=1`. All
 1,093 Jest tests in 46 suites passed with zero skips or todos. The
 repository's Jest evidence checker, 81 release-gate tests, lint, TypeScript

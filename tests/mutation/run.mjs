@@ -20,7 +20,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
-const HELP = `Usage: node test/mutation/run.mjs --output /absolute/new-directory [--timeout-ms N]
+const HELP = `Usage: node tests/mutation/run.mjs --output /absolute/new-directory [--timeout-ms N]
 
 Requires TEST_DATABASE_URL and TEST_REDIS_URL for dedicated PostgreSQL and Redis
 test services. Each Jest process has a hard deadline of at most 60000 ms.
@@ -28,7 +28,7 @@ The output directory must not exist and must be outside the repository.
 Source snapshots, Jest JSON, logs, and summary.json are retained for inspection.
 An unchanged baseline must pass with zero skips before any defect is injected.
 Only recognized Jest assertion failures kill a mutant; errors and survivors fail
-the command. See test/mutation/README.md for the deliberately limited scope.
+the command. See tests/mutation/README.md for the deliberately limited scope.
 `;
 
 export const MUTANTS = [
@@ -36,7 +36,7 @@ export const MUTANTS = [
     id: 'memory-stale-owner',
     description: 'Accept a nonempty stale token when completing a processing Memory record.',
     project: 'unit',
-    suite: 'test/storage/memory.storage.spec.ts',
+    suite: 'tests/storage/memory.storage.spec.ts',
     edits: [
       {
         file: 'src/storage/memory.storage.ts',
@@ -50,7 +50,7 @@ export const MUTANTS = [
     description:
       'Ignore owner equality in real PostgreSQL completion while retaining the UUID bind.',
     project: 'unit',
-    suite: 'test/storage/postgres.storage.spec.ts',
+    suite: 'tests/storage/postgres.storage.spec.ts',
     edits: [
       {
         file: 'src/storage/postgres.storage.ts',
@@ -64,7 +64,7 @@ export const MUTANTS = [
     description:
       'Remove the real Redis Lua completion guard against a changed processing snapshot.',
     project: 'unit',
-    suite: 'test/storage/redis.storage.real.spec.ts',
+    suite: 'tests/storage/redis.storage.real.spec.ts',
     edits: [
       {
         file: 'src/storage/redis.storage.ts',
@@ -77,7 +77,7 @@ export const MUTANTS = [
     id: 'fingerprint-mismatch-bypass',
     description: 'Bypass rejection when an existing key has a different request fingerprint.',
     project: 'unit',
-    suite: 'test/idempotency.interceptor.spec.ts',
+    suite: 'tests/idempotency.interceptor.spec.ts',
     edits: [
       {
         file: 'src/idempotency.interceptor.ts',
@@ -90,7 +90,7 @@ export const MUTANTS = [
     id: 'handler-ttl-ignored',
     description: 'Ignore handler TTL metadata and retain the module default instead.',
     project: 'e2e',
-    suite: 'test/e2e/idempotency.e2e-spec.ts',
+    suite: 'tests/e2e/idempotency.e2e-spec.ts',
     edits: [
       {
         file: 'src/idempotency.interceptor.ts',
@@ -104,7 +104,7 @@ export const MUTANTS = [
     description:
       'Remove final-emission buffering so intermediate handler emissions can be captured.',
     project: 'unit',
-    suite: 'test/regression/response-completion.spec.ts',
+    suite: 'tests/regression/response-completion.spec.ts',
     edits: [
       { file: 'src/idempotency.interceptor.ts', before: '  takeLast,\n', after: '' },
       { file: 'src/idempotency.interceptor.ts', before: '          takeLast(1),\n', after: '' },
@@ -114,7 +114,7 @@ export const MUTANTS = [
     id: 'persisted-replay-version-drift',
     description: 'Change encoder and decoder together from persisted replay v1 to v2.',
     project: 'unit',
-    suite: 'test/regression/replay-body-format.spec.ts',
+    suite: 'tests/regression/replay-body-format.spec.ts',
     edits: [
       {
         file: 'src/utils/replay-body.ts',
@@ -250,7 +250,7 @@ async function snapshotInputs(snapshot) {
   }
   for (const required of [
     'src',
-    'test',
+    'tests',
     'bench',
     'scripts',
     'sql',

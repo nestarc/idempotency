@@ -3,17 +3,17 @@
 set -eu
 cd "$(dirname "$0")/../../.."
 case "${1-}" in
-  "") set -- verification/i01/postgres/*.test.mjs ;;
-  --paths) set -- verification/i01/paths/postgres.test.mjs ;;
-  --fingerprint) set -- verification/i01/fingerprint/postgres.test.mjs ;;
-  --recovery) set -- verification/i01/recovery/postgres.test.mjs ;;
-  --budget) set -- verification/i01/budget/postgres.test.mjs ;;
-  --adoption) set -- verification/i01/adoption/postgres.test.mjs ;;
-  --failover) exec node --test verification/i01/failover/postgres.test.mjs ;;
-  --retention) set -- verification/i01/retention/postgres.test.mjs ;;
-  --limits) set -- verification/i01/limits/postgres.test.mjs ;;
-  --renewal) set -- verification/i01/renewal/postgres.test.mjs ;;
-  --manual) set -- verification/i01/manual/postgres.test.mjs ;;
+  "") set -- verification/i01/postgres/*.integration.mjs ;;
+  --paths) set -- verification/i01/paths/postgres.integration.mjs ;;
+  --fingerprint) set -- verification/i01/fingerprint/postgres.integration.mjs ;;
+  --recovery) set -- verification/i01/recovery/postgres.integration.mjs ;;
+  --budget) set -- verification/i01/budget/postgres.integration.mjs ;;
+  --adoption) set -- verification/i01/adoption/postgres.integration.mjs ;;
+  --failover) exec node --test verification/i01/failover/postgres.integration.mjs ;;
+  --retention) set -- verification/i01/retention/postgres.integration.mjs ;;
+  --limits) set -- verification/i01/limits/postgres.integration.mjs ;;
+  --renewal) set -- verification/i01/renewal/postgres.integration.mjs ;;
+  --manual) set -- verification/i01/manual/postgres.integration.mjs ;;
   *) echo 'Usage: sh verification/i01/postgres/run.sh [--paths|--fingerprint|--recovery|--budget|--manual|--renewal|--limits|--retention|--failover|--adoption]' >&2; exit 2 ;;
 esac
 POSTGRES_PASSWORD=$(node -p 'require("node:crypto").randomBytes(24).toString("hex")')

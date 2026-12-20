@@ -176,7 +176,7 @@ curl -i http://localhost:3000/payments -H 'Content-Type: application/json' \
   -H 'Idempotency-Key: demo-command-1' -d '{"commandId":"demo-command-1","amount":100}'
 ```
 
-The [executable examples](https://github.com/nestarc/idempotency/blob/main/test/consumers/README.md) compile public imports from an
+The [executable examples](https://github.com/nestarc/idempotency/blob/main/tests/consumers/README.md) compile public imports from an
 installed tarball and exercise Nest init/close, first request and replay.
 Memory is local to one process and loses records on restart.
 
@@ -189,7 +189,7 @@ the [failure and recovery contract](https://github.com/nestarc/idempotency/blob/
 
 The module deliberately does **not** auto-register the interceptor. The following
 are changes to the quickstart above; the controller/method examples are placement
-fragments. Complete compiled versions are in the [Memory examples](https://github.com/nestarc/idempotency/blob/main/test/consumers/memory/examples.ts).
+fragments. Complete compiled versions are in the [Memory examples](https://github.com/nestarc/idempotency/blob/main/tests/consumers/memory/examples.ts).
 
 ```ts
 // 1. App-global — replace the quickstart module and remove its @UseInterceptors.
@@ -330,7 +330,7 @@ export class AppModule {}
 
 Here `client` belongs to the application. After `await app.close()`, its owner
 must call `await client.quit()` once, after all users have stopped. The adapter
-does not close an injected client. See [Redis lifecycle examples](https://github.com/nestarc/idempotency/blob/main/test/consumers/redis/examples.ts).
+does not close an injected client. See [Redis lifecycle examples](https://github.com/nestarc/idempotency/blob/main/tests/consumers/redis/examples.ts).
 
 ### Async registration and connection ownership
 
@@ -362,7 +362,7 @@ export class AppModule {}
 For dependency injection, list the supplying module in `imports` and its tokens
 in `inject`. `useClass` constructs an `IdempotencyOptionsFactory`; `useExisting`
 uses an exported factory from an imported module. Choose one async mechanism.
-The [compiled async examples](https://github.com/nestarc/idempotency/blob/main/test/consumers/common/module-examples.ts) exercise all
+The [compiled async examples](https://github.com/nestarc/idempotency/blob/main/tests/consumers/common/module-examples.ts) exercise all
 three mechanisms, including import visibility and init/close.
 
 | Construction | Connection owner and shutdown |
@@ -408,7 +408,7 @@ export class AppModule {}
 ```
 
 The injected `pool` remains usable after `await app.close()`; its application
-owner then calls `await pool.end()`. [Postgres lifecycle examples](https://github.com/nestarc/idempotency/blob/main/test/consumers/postgres/examples.ts)
+owner then calls `await pool.end()`. [Postgres lifecycle examples](https://github.com/nestarc/idempotency/blob/main/tests/consumers/postgres/examples.ts)
 verify both injected and adapter-owned pools against a real database.
 
 ### Guarding business writes with the processing lease
@@ -588,7 +588,7 @@ export class AppModule {}
 `PostgresSweepService` injects `IDEMPOTENCY_STORAGE`, so it uses the exact
 `PostgresStorage` instance registered by `forRoot` or `forRootAsync`. Register
 this service only with PostgreSQL storage. Its timer stops on Nest close; the
-external pool still belongs to the application. [The executable sweep example](https://github.com/nestarc/idempotency/blob/main/test/consumers/postgres/examples.ts)
+external pool still belongs to the application. [The executable sweep example](https://github.com/nestarc/idempotency/blob/main/tests/consumers/postgres/examples.ts)
 checks expiration cleanup, active-row retention and pool ownership.
 
 Or schedule it externally with `pg_cron` (an independently installed extension):
@@ -660,12 +660,12 @@ replays and after permission revocation. Authentication or webhook signature
 verification only inside the handler is bypassed on replay. For webhooks, verify
 the provider signature over the original raw bytes in a guard before resolving
 the event ID. The Express/Fastify
-[executable guard and HMAC examples](https://github.com/nestarc/idempotency/blob/main/test/e2e/request-isolation.e2e-spec.ts)
+[executable guard and HMAC examples](https://github.com/nestarc/idempotency/blob/main/tests/e2e/request-isolation.e2e-spec.ts)
 exercise this ordering.
 
 #### Delegated requests and durable business commands
 
-In the [seat reservation example](https://github.com/nestarc/idempotency/blob/main/test/consumers/postgres/delegated-action.ts),
+In the [seat reservation example](https://github.com/nestarc/idempotency/blob/main/tests/consumers/postgres/delegated-action.ts),
 a guard checks the current grant before replay. The interceptor scopes the HTTP
 key to the verified tenant, principal and acting agent. The `202` response
 contains only a receipt ID. Looking up its details requires a fresh grant and
@@ -1031,7 +1031,7 @@ opaque response body exactly, then supply that instance as `storage` to
 `forRoot` or the async options factory. An optional `onModuleDestroy` hook must
 close only resources owned by the adapter.
 
-The repository includes a [shared storage contract suite](https://github.com/nestarc/idempotency/blob/main/test/support/shared-storage-contract.ts)
+The repository includes a [shared storage contract suite](https://github.com/nestarc/idempotency/blob/main/tests/support/shared-storage-contract.ts)
 covering TTL boundaries, record ownership, completion and deletion. It is source
 test code, not part of the npm package. Custom adapter authors can reuse
 `describeStorageContract('MyStorage', factory)`; the factory supplies `storage`,
@@ -1076,7 +1076,13 @@ automatic Swagger/OpenAPI integration are outside the current API.
 
 ## Validation and release evidence
 
-The [test guide](https://github.com/nestarc/idempotency/blob/main/test/README.md) records the 2026-10-07 audit, reviewed files and
+From a source checkout, run `node --test` before `npm ci` to check the I01
+models, frozen data and counterexamples with Node.js alone. After installation,
+`npm run test:all` runs both Jest projects and `npm run test:release-gates`
+checks the release verifier. The [full I01 replay](https://github.com/nestarc/idempotency/blob/main/verification/i01/frozen/README.md)
+also exercises the adapters and requires Docker and a built Actions checkout.
+
+The [test guide](https://github.com/nestarc/idempotency/blob/main/tests/README.md) records the 2026-10-07 audit, reviewed files and
 validation limits. Two source environments—Node 24 / Nest 11 with representative
 drivers and Node 22 / Nest 10 with minimum supported drivers—each passed **46 suites
 and 1,093 tests with zero skips**, using real PostgreSQL 16 and Redis 7. Installed

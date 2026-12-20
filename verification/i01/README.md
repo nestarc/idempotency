@@ -25,7 +25,7 @@ Here is one counterexample with no business-level guard.
 
 The [interceptor](../../src/idempotency.interceptor.ts#L419-L453) still
 returns a successful handler's own value on stale completion. The stored
-receipt and A's result can therefore differ. An [existing crash test](../../test/regression/failure-lifecycle.real.spec.ts#L270-L301)
+receipt and A's result can therefore differ. An [existing crash test](../../tests/regression/failure-lifecycle.real.spec.ts#L270-L301)
 also counts two commits after a completed business operation loses its
 processing record. I01-1 keeps the original worker alive.
 
@@ -71,7 +71,7 @@ under each policy. Counts are schedules exhibiting the condition.
   before recording its response, B can later commit the same command.
 - **Unique key alone.** The first writer wins. In three of the six
   pre-commit pauses, A resumes and wins after it has lost ownership.
-  Both workers obtain the first receipt. The [delegated command example](../../test/consumers/postgres/delegated-action.ts#L96-L116)
+  Both workers obtain the first receipt. The [delegated command example](../../tests/consumers/postgres/delegated-action.ts#L96-L116)
   applies the business effect only on the first `(tenant, command)` insert.
 - **Both conditions.** If A committed before expiry, B recovers A's
   receipt. Otherwise B commits. All 12 schedules end with one effect and
@@ -88,7 +88,7 @@ leave a race. The package does not provide those application transactions.
 Run the [test commands](../README.md) from the repository root.
 The [model tests](model.test.mjs) check expiry boundaries, successful
 completion, all 48 schedule/policy pairs and the counterexample above.
-With the [memory comparison](memory.test.mjs), the 48 runs also check
+With the [memory comparison](memory.integration.mjs), the 48 runs also check
 192 adapter replies and resulting live records against the model.
 Each run makes four storage calls. The memory adapter uses a controlled
 clock and its own tokens, with no read before takeover.

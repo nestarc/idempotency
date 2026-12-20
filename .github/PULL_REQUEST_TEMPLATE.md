@@ -26,7 +26,7 @@
 - [ ] Breaking change (new method, renamed field, semantic change)
 
 <!-- For storage contract or adapter behavior changes, update
-     `test/support/shared-storage-contract.ts` and verify `MemoryStorage`,
+     `tests/support/shared-storage-contract.ts` and verify `MemoryStorage`,
      `RedisStorage` and `PostgresStorage`; update each affected adapter. -->
 
 ## Tests
@@ -35,7 +35,8 @@
      Documentation and metadata-only changes need only relevant validation. -->
 
 - [ ] Relevant unit / E2E tests added or updated
-- [ ] Regression test added under `test/regression/` for a runtime bug fix
+- [ ] Regression test added under `tests/regression/` for a runtime bug fix
+- [ ] `node --test` passes without installing dependencies
 - [ ] `npm run lint`, `npm run test:all` and `npm run build` pass
 - [ ] Storage checks use real Redis and PostgreSQL with both test service URLs set
 - [ ] Package exports / optional peers / declarations verified with `npm run test:consumers`

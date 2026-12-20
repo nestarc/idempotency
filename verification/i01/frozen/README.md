@@ -13,6 +13,10 @@ executes the old tools nor establishes the theorems over arbitrary histories.
 
 ## Reproduce
 
+Run `node --test` at the repository root before `npm ci` to check the
+models, frozen data and negative cases with Node.js 22 or 24 alone.
+The adapter and service checks use explicit `*.integration.mjs` paths.
+
 Use Node.js 24, npm, a POSIX shell, tar and Docker with local port access.
 Install the Idempotency development dependencies and build the Actions 0.2.0
 checkout for the manual review and integration cases. These commands start
@@ -43,10 +47,10 @@ if the host stalls past a deadline. It never writes to the fixtures.
 `I01_OUTPUT_DIR` is optional. Use a fresh directory each time. Existing
 evidence files cause a failure instead of being overwritten.
 
-Run only the model, integrity, negative and MemoryStorage tests without Docker.
+After `npm ci`, add the MemoryStorage comparison without Docker.
 
 ```sh
-node --test verification/i01/*.test.mjs verification/i01/frozen/*.test.mjs verification/i01/frozen/*/*.test.mjs
+node --test verification/i01/memory.integration.mjs
 ```
 
 For individual database studies use `sh verification/i01/postgres/run.sh`
@@ -132,7 +136,7 @@ authenticate a replacement of the manifest and data together.
   abstract projection. Driver assertions also check the underlying SQL,
   authorization and HTTP behavior.
 - I01-13 uses the public API assertions as the reference for four ordered
-  operation lists. The [driver](../adoption/postgres.test.mjs) builds in a
+  operation lists. The [driver](../adoption/postgres.integration.mjs) builds in a
   temporary directory and loads the library from the local tarball. The
   package name, version agreement, public imports and receipt identities
   are checked independently of machine paths and tarball timestamps.
@@ -148,7 +152,7 @@ exercise malformed pins, missing rows, reordering and additional step changes.
 ## Package checks and limits
 
 With the disposable test-only PostgreSQL and Redis URLs described in
-[the test guide](../../../test/README.md), run the following separately.
+[the test guide](../../../tests/README.md), run the following separately.
 The Jest suite creates and drops test data. Use a fresh output directory.
 
 ```sh

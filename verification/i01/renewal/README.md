@@ -63,7 +63,7 @@ original request can still commit against the same business receipt.
 ## PostgreSQL evidence
 
 The [driver](driver.mjs) obtains a real ticket by exhausting the I01-7
-budget. The [test](postgres.test.mjs) checks actual PostgreSQL blocking
+budget. The [test](postgres.integration.mjs) checks actual PostgreSQL blocking
 relationships, uses Actions 0.2.0 with row security active and runs
 Idempotency 1.1.0 from the checkout. Short lifetimes are set to 1,500 ms
 before proposal. Expiry uses the primary's clock without modifying any

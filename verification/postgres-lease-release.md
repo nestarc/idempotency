@@ -59,10 +59,10 @@ effects, asynchronous delivery and continuous failover need separate controls.
 
 ## Evidence
 
-See the [handler tests](../test/idempotency-lease.spec.ts),
-[real database tests](../test/storage/postgres.lease.spec.ts),
-[installed HTTP consumer](../test/consumers/postgres/lease.ts) and
-[Actions transaction probe](i01/adoption/postgres.test.mjs).
+See the [handler tests](../tests/idempotency-lease.spec.ts),
+[real database tests](../tests/storage/postgres.lease.spec.ts),
+[installed HTTP consumer](../tests/consumers/postgres/lease.ts) and
+[Actions transaction probe](i01/adoption/postgres.integration.mjs).
 The original AnTT models cover the research rules. TypeScript, the database
 driver and the HTTP lifecycle are exercised by tests.
 
@@ -75,7 +75,7 @@ arm64, PostgreSQL 16.16 and Redis 7.4.12. The local archive has
 The local manifest still reads 1.1.0. The published 1.1.0 lacks this API.
 
 - The build, lint, TypeScript, 81 release-gate tests and seven existing
-  [mutation probes](../test/mutation/README.md) passed. Node 24 with Nest 11
+  [mutation probes](../tests/mutation/README.md) passed. Node 24 with Nest 11
   and representative drivers covered 98.78% of lines and 95.16% of branches.
 - The full I01 sequence passed, including 1,132 generated paths and 14,260
   steps. The package probe originally picked up an old incremental compiler

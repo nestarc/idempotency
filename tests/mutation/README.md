@@ -8,7 +8,7 @@ Install the repository dependencies and start dedicated PostgreSQL and Redis tes
 services. Configure `TEST_DATABASE_URL` and `TEST_REDIS_URL`, then run:
 
 ```sh
-node test/mutation/run.mjs --output /private/tmp/idempotency-mutation-evidence
+node tests/mutation/run.mjs --output /private/tmp/idempotency-mutation-evidence
 ```
 
 Choose a new output directory outside the repository; its parent must exist. The

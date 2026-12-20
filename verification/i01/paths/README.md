@@ -68,7 +68,7 @@ expiry, 12 in reverse order, and one with two response expirations.
 
 ## What PostgreSQL checks
 
-The [replay](postgres.test.mjs) uses three worker sessions and an independent
+The [replay](postgres.integration.mjs) uses three worker sessions and an independent
 observer on PostgreSQL 16.16 at READ COMMITTED. Each run has its own key.
 [In-process requests](requests.mjs) use the checked-out
 [IdempotencyInterceptor](../../../src/idempotency.interceptor.ts) and
@@ -110,7 +110,7 @@ sh verification/i01/postgres/run.sh --paths
 ```
 
 With `TEST_DATABASE_URL` pointing to a disposable PostgreSQL instance,
-`node --test verification/i01/paths/postgres.test.mjs` runs the same
+`node --test verification/i01/paths/postgres.integration.mjs` runs the same
 comparison in a temporary schema.
 
 On Node.js 24.23.0 the new AnTT kernel checked 419 core items. The

@@ -1,5 +1,7 @@
 src/
 test/
+tests/
+verification/
 docs/
 coverage/
 node_modules/

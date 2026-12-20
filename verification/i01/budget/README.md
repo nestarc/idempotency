@@ -59,7 +59,7 @@ still holding a lock.
 
 The [driver](clients.mjs) opens separate TCP connections to disposable
 [Node HTTP processes](server.mjs) on loopback. A checkpoint lets the
-[test](postgres.test.mjs) stop a specific child with SIGKILL. The test
+[test](postgres.integration.mjs) stop a specific child with SIGKILL. The test
 also destroys sockets after commit and before sending response headers.
 It observes transport resets, process exits, backend disconnects and
 actual PostgreSQL advisory lock waits. Six forced process terminations
@@ -134,7 +134,7 @@ sh verification/i01/postgres/run.sh --budget
 ```
 
 For an existing disposable PostgreSQL instance set `TEST_DATABASE_URL`
-and run `node --test verification/i01/budget/postgres.test.mjs`. The
+and run `node --test verification/i01/budget/postgres.integration.mjs`. The
 experiment uses its own temporary schema and stops only the child
 servers it created.
 

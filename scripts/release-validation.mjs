@@ -158,10 +158,10 @@ function build(options) {
       '-p',
       'tsconfig.json',
     ]);
-    const gateTests = readdirSync(join(repository, 'test/release'))
-      .filter((name) => name.endsWith('.test.mjs'))
+    const gateTests = readdirSync(join(repository, 'tests/release'))
+      .filter((name) => name.endsWith('.integration.mjs'))
       .sort()
-      .map((name) => `test/release/${name}`);
+      .map((name) => `tests/release/${name}`);
     assert(gateTests.length > 0, 'Release gate negative tests missing');
     execute('release-gate-tests', process.execPath, ['--test', ...gateTests]);
     execute('build', 'npm', ['run', 'build']);

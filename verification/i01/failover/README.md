@@ -10,7 +10,7 @@ matched the original batch. B returned control to A under a fresh epoch.
 
 ## Recovery contract
 
-The [test](postgres.test.mjs) uses [I01-11](../retention/README.md)
+The [test](postgres.integration.mjs) uses [I01-11](../retention/README.md)
 and an explicit quiescent backup point. While writes are stopped it
 records a SHA-256 digest of the ordered admissions, receipts and business
 effects. The independent witness stores that digest, a checksummed

@@ -4,6 +4,19 @@ The tests check observable behavior: response bytes and headers, handler executi
 stored ownership and expiry, and independent business side effects. A passing mock
 call or a high test count alone is not evidence that idempotency works.
 
+## Choosing a command
+
+Run `node --test` at the repository root before `npm ci` with Node.js 22 or
+24. CI and release validation run this check on a fresh checkout. It exercises
+the I01 models, checks frozen inputs and expectations, and verifies that
+altered observations are rejected. These tests use only Node.js built-ins.
+
+Node automatically runs files under a directory named `test/`. Keep Jest
+specs, child processes, consumers and mutation fixtures here in `tests/`.
+After `npm ci`, run `npm test` for the unit project or `npm run test:all`
+for unit and E2E. The explicit `*.integration.mjs` suites run through
+`npm run test:release-gates` and the [I01 runner](../verification/i01/frozen/README.md).
+
 ## Test layers
 
 | Layer                             | What it establishes                                                                                                | Boundary                                                                                                                   |
@@ -55,15 +68,15 @@ node --input-type=module -e \
   "import {readJson,verifyJest} from './scripts/release-gates.mjs'; console.log(verifyJest(readJson('/tmp/idempotency-tests.json')))"
 ```
 
-`test/release/release-gates.test.mjs` independently discovers the actual Jest spec
-files and compares them to `REQUIRED_SPECS`. Adding a suite without updating the
+`tests/release/release-gates.integration.mjs` independently discovers the
+actual Jest spec files and compares them to `REQUIRED_SPECS`. Adding a suite without updating the
 release inventory now fails. Counts protect against accidental deletion; the
 assertions and mutation checks establish behavioral value. Do not add empty or
 duplicated cases to satisfy a count.
 
 ## Audit changes, 2026-10-07
 
-All **77 pre-existing files** under `test` were reviewed, including support code,
+All **77 pre-existing files** now under `tests/` were reviewed, including support code,
 consumer manifests/TypeScript configs, documentation and the Node release tests.
 The inventory below distinguishes changed files from intentionally retained ones.
 Pinned minimum peer versions, public type-negative cases and README quickstart
@@ -190,7 +203,7 @@ kept. New supporting files are listed separately.
 | `regression/storage-lifecycle-contract.spec.ts`  | Updated: behavioral assertion, fixture or validation boundary |
 | `regression/storage-ttl-validation.spec.ts`      | Retained: reviewed existing contract                          |
 | `regression/ttl-validation.spec.ts`              | Updated: behavioral assertion, fixture or validation boundary |
-| `release/release-gates.test.mjs`                 | Updated: behavioral assertion, fixture or validation boundary |
+| `release/release-gates.integration.mjs`          | Updated: behavioral assertion, fixture or validation boundary |
 | `services/postgres-sweep.service.spec.ts`        | Updated: behavioral assertion, fixture or validation boundary |
 | `storage/memory.storage.spec.ts`                 | Updated: behavioral assertion, fixture or validation boundary |
 | `storage/postgres.storage.lifecycle.spec.ts`     | Updated: behavioral assertion, fixture or validation boundary |

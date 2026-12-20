@@ -57,7 +57,7 @@ random charge ID, amount and currency. The test compares the entire body.
 |         2 | A paused worker resumes after a replacement completes with equal or different content                |                  4 |
 |         4 | The provisional writer or its blocked peer loses ownership, with equal or different content          |                 12 |
 
-The [test](postgres.test.mjs) uses three independent worker sessions and an
+The [test](postgres.integration.mjs) uses three independent worker sessions and an
 observer. It checks lock waits with `pg_blocking_pids`, including both peers
 in each of the 24 races. The observer sees neither provisional receipt nor
 effect. Among the 48 waiting peers, 24 recovered the leader's result and
@@ -115,7 +115,7 @@ sh verification/i01/postgres/run.sh --fingerprint
 ```
 
 With `TEST_DATABASE_URL` pointing to a disposable database, run
-`node --test verification/i01/fingerprint/postgres.test.mjs` for the same
+`node --test verification/i01/fingerprint/postgres.integration.mjs` for the same
 comparison inside a temporary schema.
 
 Node.js 24.23.0 and PostgreSQL 16.16 produced 155 AnTT declarations with

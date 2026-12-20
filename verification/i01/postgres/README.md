@@ -48,7 +48,7 @@ the expired A win the race. The two guards address different properties.
 
 ## Comparison method
 
-The [runner](replay.test.mjs) takes only the schedules and TTL settings
+The [runner](replay.integration.mjs) takes only the schedules and TTL settings
 from the [reference model](../model.mjs). It executes the checked-out
 [PostgresStorage](../../../src/storage/postgres.storage.ts) with a dedicated
 connection for each worker. A third backend reads committed effects, raw
@@ -77,7 +77,7 @@ own command key. All three connections use a private schema.
 
 ## Separate boundary and concurrency checks
 
-The [five additional checks](concurrency.test.mjs) passed. These are
+The [five additional checks](concurrency.integration.mjs) passed. These are
 separate from the 48 ordered runs. The four overlap checks confirm the
 actual blocking backend with `pg_blocking_pids` and verify that the
 observer cannot see uncommitted effects or receipts.
@@ -113,7 +113,7 @@ sh verification/i01/postgres/run.sh
 ```
 
 To use a local disposable test database instead, set `TEST_DATABASE_URL`
-and run `node --test verification/i01/postgres/*.test.mjs`. The account
+and run `node --test verification/i01/postgres/*.integration.mjs`. The account
 needs schema creation privileges. A missing URL fails this direct command.
 The ordered batch needs to finish while B's leases are live. A slow or
 remote database can violate that precondition and fail the run.

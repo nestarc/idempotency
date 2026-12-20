@@ -79,7 +79,9 @@ test('I01-13 · public PostgreSQL adapter from a local npm tarball', async (t) =
       const versionMatches = pack.version === require('../../../package.json').version;
       const excludedFiles = pack.files
         .map((f) => f.path)
-        .filter((path) => /^(verification|src|test)\//.test(path) || path.endsWith('.tsbuildinfo'));
+        .filter(
+          (path) => /^(verification|src|tests?)\//.test(path) || path.endsWith('.tsbuildinfo'),
+        );
       assert.equal(pack.name, '@nestarc/idempotency');
       assert.ok(versionMatches);
       assert.deepEqual(excludedFiles, []);

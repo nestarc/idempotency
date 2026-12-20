@@ -69,13 +69,13 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "clean": "rimraf dist coverage",
-    "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\" \"bench/**/*.ts\"",
-    "lint": "eslint \"src/**/*.ts\" \"test/**/*.ts\" \"bench/**/*.ts\"",
+    "format": "prettier --write \"src/**/*.ts\" \"tests/**/*.ts\" \"bench/**/*.ts\"",
+    "lint": "eslint \"src/**/*.ts\" \"tests/**/*.ts\" \"bench/**/*.ts\"",
     "bench": "ts-node bench/idempotency.bench.ts",
     "bench:smoke": "npm run bench -- --adapter both --iterations 5 --warmup 1 --require-services",
     "test": "jest --selectProjects unit",
-    "test:failure:real": "S5_REQUIRE_REAL_STORAGE=1 jest --selectProjects unit --runInBand test/regression/failure-lifecycle.real.spec.ts",
-    "test:redis": "jest --selectProjects unit --runInBand test/storage/redis.storage.real.spec.ts",
+    "test:failure:real": "S5_REQUIRE_REAL_STORAGE=1 jest --selectProjects unit --runInBand tests/regression/failure-lifecycle.real.spec.ts",
+    "test:redis": "jest --selectProjects unit --runInBand tests/storage/redis.storage.real.spec.ts",
     "test:watch": "jest --selectProjects unit --watch",
     "test:cov": "jest --selectProjects unit --coverage",
     "test:e2e": "jest --selectProjects e2e --runInBand",
@@ -87,8 +87,8 @@
     "release:validate": "node scripts/release-validation.mjs validate",
     "release:verify": "node scripts/release-validation.mjs verify-artifact",
     "release:matrix": "node scripts/release-validation.mjs verify-matrix",
-    "test:release-gates": "node --test test/release/*.test.mjs",
-    "test:mutations": "node test/mutation/run.mjs"
+    "test:release-gates": "node --test tests/release/*.integration.mjs",
+    "test:mutations": "node tests/mutation/run.mjs"
   },
   "peerDependencies": {
     "@nestjs/common": "^10.0.0 || ^11.0.0 || ^12.7.2",

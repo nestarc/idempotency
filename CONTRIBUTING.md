@@ -15,15 +15,22 @@ correctness very seriously. Please read this page before your first PR.
 ## Local workflow
 
 ```bash
+node --test              # I01 models and frozen data, before any install
 npm ci                   # clean install from package-lock.json
 npm run lint             # eslint
 npm run test             # unit tests only
 npm run test:e2e         # in-process NestJS app e2e
-npm run test:all         # both
+npm run test:all         # both Jest projects
+npm run test:release-gates # release evidence and service preflight checks
 npm run test:cov         # unit project coverage report (threshold 80%)
 npm run build            # tsc → dist/
 npm run prepublishOnly   # clean + lint + test:all + build
 ```
+
+CI and release validation run `node --test` before installing dependencies.
+Place Jest specs and fixtures in `tests/` and run service-dependent Node
+checks explicitly. The [I01 guide](verification/i01/frozen/README.md)
+describes the separate MemoryStorage and PostgreSQL comparisons.
 
 Before merging, run the checks above with both service URLs. Missing URLs can
 silently skip real-service suites in the default Jest command. To run the S7
@@ -59,7 +66,7 @@ This builds and installs an actual tarball outside the repository, runs strict
 TypeScript checks, and boots Nest against Memory/Redis/Postgres. Use
 `npm run test:consumers -- --tarball /absolute/path/package.tgz` to reuse a
 specific artifact. The runner preserves generated lockfiles, installed trees,
-logs and a checksum. See [consumer fixtures](test/consumers/README.md).
+logs and a checksum. See [consumer fixtures](tests/consumers/README.md).
 
 `--skip-services` is available for partial local checks and records explicit
 skips; it is insufficient for S2/S7/S8 completion and the release gate rejects it.
@@ -87,7 +94,7 @@ errors. Its latency measurements do not replace the package release gate.
 If your PR modifies `src/interfaces/idempotency-storage.interface.ts`,
 `src/interfaces/idempotency-record.interface.ts`, or any adapter, you
 must also update the **shared storage contract test suite** at
-`test/support/shared-storage-contract.ts`. Every adapter (built-in or
+`tests/support/shared-storage-contract.ts`. Every adapter (built-in or
 custom) runs against this suite — any behavioral drift is caught as a
 shared failure, not a per-adapter regression.
 
@@ -112,20 +119,20 @@ describeStorageContract('MemoryStorage', async () => {
 
 ## Writing regression tests
 
-See [test/README.md](test/README.md) for test boundaries, the complete audit,
+See [tests/README.md](tests/README.md) for test boundaries, the complete audit,
 real-service commands and recorded defect-injection evidence. `npm run
 test:mutations -- --output /tmp/idempotency-mutations` runs selected defects in an
 isolated source copy and fails on surviving mutations or invalid evidence.
 
 Any bug fix must land alongside a regression test under
-`test/regression/`. The test must:
+`tests/regression/`. The test must:
 
 1. Reproduce the pre-fix behavior (fail on the old code).
 2. Pin the post-fix behavior (pass on the new code).
 3. Carry a JSDoc block explaining the bug and the fix at the top of the
    spec file. Future readers need to know WHY the test exists.
 
-See `test/regression/complete-failure-cascade.spec.ts` as a reference.
+See `tests/regression/complete-failure-cascade.spec.ts` as a reference.
 
 ## Release process
 

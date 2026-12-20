@@ -43,7 +43,7 @@ and ticket, while the receipt determines whether any new write is needed.
 
 ## PostgreSQL observations
 
-The [test](postgres.test.mjs) drives loopback HTTP servers on separate
+The [test](postgres.integration.mjs) drives loopback HTTP servers on separate
 Node processes. Each request gets a dedicated PostgreSQL session with a
 restricted role and active Actions row security. The [fixture](fixture.mjs)
 waits for actual blocking relationships via `pg_blocking_pids`. Five

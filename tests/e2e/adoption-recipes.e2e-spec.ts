@@ -25,7 +25,7 @@ import { Pool } from 'pg';
 import request from 'supertest';
 
 // This suite tests HTTP/business integration against source. Packed public imports
-// are tested separately by test/consumers; docs use @nestarc/idempotency.
+// are tested separately by tests/consumers; docs use @nestarc/idempotency.
 import { Idempotent, IdempotencyInterceptor, IdempotencyModule, MemoryStorage } from '../../src';
 import {
   RecipeLedger,

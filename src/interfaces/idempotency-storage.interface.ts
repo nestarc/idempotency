@@ -83,7 +83,7 @@ export type MutateResult = 'ok' | 'stale';
  * adapter is free to opt in the same way.
  *
  * A cross-adapter contract suite that exercises every requirement of this
- * interface lives at `test/support/shared-storage-contract.ts` — new
+ * interface lives at `tests/support/shared-storage-contract.ts` — new
  * adapters should be plugged into it to guarantee LSP-level uniformity.
  */
 export interface IdempotencyStorage {

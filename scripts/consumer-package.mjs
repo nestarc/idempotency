@@ -19,7 +19,7 @@ import { fileURLToPath } from 'node:url';
 import { consumerResolutions, consumerTypes, matrixVersions } from './release-matrix.mjs';
 
 const repository = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const fixtures = join(repository, 'test/consumers');
+const fixtures = join(repository, 'tests/consumers');
 const args = process.argv.slice(2);
 let tarball;
 let baseline = false;
@@ -309,7 +309,7 @@ function inspectTarball() {
     assert(file.startsWith('package/'), `Unexpected tarball path: ${file}`);
     assert(!file.split('/').includes('..'), `Unsafe tarball path: ${file}`);
     assert(
-      !/^package\/(?:src|test|node_modules|\.git)\//.test(file),
+      !/^package\/(?:src|tests?|verification|node_modules|\.git)\//.test(file),
       `Development file shipped: ${file}`,
     );
     if (file.endsWith('.js'))

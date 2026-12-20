@@ -26,7 +26,7 @@ enforce this needs a durable marker or a separately scoped new identity.
 All paths must honor admission before replay. Erasing cached responses
 here does not remove copies in other systems, logs, backups or Actions.
 
-The [PostgreSQL test](postgres.test.mjs) exercises both real lock orders
+The [PostgreSQL test](postgres.integration.mjs) exercises both real lock orders
 and a failed cleanup transaction. [Retention.antt](Retention.antt)
 proves seven claims including permanent closure, bounded writes with
 retained evidence, compact comparisons and the unsafe deletion witness.

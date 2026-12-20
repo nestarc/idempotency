@@ -101,7 +101,7 @@ by its writer, including B-first runs. Business commits determine the
 abstract book. PostgreSQL checks the final durable receipt independently.
 
 The 48 equalities cover 276 storage and business steps plus two clock
-advances per run. With `--postgres`, the [I01-2 runner](../postgres/replay.test.mjs)
+advances per run. With `--postgres`, the [I01-2 runner](../postgres/replay.integration.mjs)
 also checks the full normalized observations against the JavaScript
 reference and returns a digest. Both sides must match the recorded
 digest. The four additional blocking tests and the exact deadline test

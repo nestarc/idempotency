@@ -331,12 +331,12 @@ test('dirty source artifact cannot enter the default publication matrix gate', (
   );
 });
 
-function packedFixture(name, missingFile) {
+function packedFixture(name, missingFile, extras = []) {
   const directory = join(output, name);
   mkdirSync(directory);
   const content = join(directory, 'content');
-  for (const file of REQUIRED_PACKAGE_FILES) {
-    if (file === missingFile) continue;
+  const files = [...REQUIRED_PACKAGE_FILES, ...extras].filter((file) => file !== missingFile);
+  for (const file of files) {
     const path = join(content, file);
     mkdirSync(dirname(path), { recursive: true });
     writeFileSync(
@@ -347,17 +347,7 @@ function packedFixture(name, missingFile) {
     );
   }
   const tarball = join(directory, artifact.tarball);
-  const packed = spawnSync(
-    'tar',
-    [
-      '-czf',
-      tarball,
-      '-C',
-      content,
-      ...REQUIRED_PACKAGE_FILES.filter((file) => file !== missingFile),
-    ],
-    { encoding: 'utf8' },
-  );
+  const packed = spawnSync('tar', ['-czf', tarball, '-C', content, ...files], { encoding: 'utf8' });
   assert.equal(packed.status, 0, packed.stderr);
   const manifestPath = join(directory, 'artifact.json');
   const manifest = { ...copy(artifact), sha256: sha256(tarball) };
@@ -372,6 +362,13 @@ test('structural tar archive fixture with matching version/checksum/commit is ac
     REQUIRED_PACKAGE_FILES.length,
   );
 });
+for (const folder of ['test', 'tests', 'verification']) {
+  test(`reject tarballs containing ${folder} fixtures`, () => {
+    const path = `package/${folder}/fixture.mjs`;
+    const candidate = packedFixture(`leaked-${folder}`, undefined, [path]);
+    assert.throws(() => verifyArtifact(candidate.manifestPath, commit), /Development file/);
+  });
+}
 test('missing artifact manifest fails', () =>
   assert.throws(() => verifyArtifact(join(output, 'missing.json'), commit), /file missing/));
 test('missing tarball fails', () => {
@@ -738,14 +735,14 @@ test('rehashing weakened crash evidence cannot hide a graceful exit at the matri
 });
 
 test('release baseline includes every real Jest spec in the test tree', () => {
-  function specs(directory, prefix = 'test') {
+  function specs(directory, prefix = 'tests') {
     return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
       const name = `${prefix}/${entry.name}`;
       if (entry.isDirectory()) return specs(join(directory, entry.name), name);
       return entry.isFile() && /(?:\.spec|\.e2e-spec)\.ts$/.test(entry.name) ? [name] : [];
     });
   }
-  assert.deepEqual(Object.keys(REQUIRED_SPECS).sort(), specs(join(repository, 'test')).sort());
+  assert.deepEqual(Object.keys(REQUIRED_SPECS).sort(), specs(join(repository, 'tests')).sort());
 });
 test('a second complete copy of a valid cell is rejected as duplicate evidence', () => {
   const directory = matrixFixture('duplicate-complete-cell');

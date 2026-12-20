@@ -103,7 +103,7 @@ runner failure handling and namespace ownership. They are part of `test:all`:
 ```sh
 npm run lint
 npx tsc --noEmit --incremental false
-npm run test -- --runInBand test/regression/benchmark
+npm run test -- --runInBand tests/regression/benchmark
 npm run build
 ```
 

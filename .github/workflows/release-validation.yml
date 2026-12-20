@@ -30,6 +30,9 @@ jobs:
           cache: npm
           cache-dependency-path: package-lock.json
 
+      - name: Check I01 models and frozen data before installing dependencies
+        run: node --test
+
       - name: Install locked dependencies
         run: npm ci
 

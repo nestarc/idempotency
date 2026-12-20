@@ -1,5 +1,9 @@
 # Idempotency verification
 
+Run `node --test` from the repository root before installing dependencies
+to exercise the I01 models, data integrity checks and counterexamples.
+The full replay below also runs the MemoryStorage and database comparisons.
+
 **Verification policy (2026-12-20).** Nestarc has stopped adopting Rattle and AnTT.
 Use the [frozen I01 replay](i01/frozen/README.md) for current work. It checks
 1,542 ordered input and expectation pairs against the implementation with
@@ -37,7 +41,7 @@ With the repository's development dependencies installed, also compare
 the modeled storage calls with the [MemoryStorage source](../src/storage/memory.storage.ts).
 
 ```sh
-node --test verification/i01/*.test.mjs
+node --test verification/i01/*.test.mjs verification/i01/memory.integration.mjs
 ```
 
 The memory comparison checks storage calls in one process. The business

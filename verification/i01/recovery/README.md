@@ -65,7 +65,7 @@ elapsed time or eventual database availability.
 
 ## PostgreSQL evidence
 
-The [experiment](postgres.test.mjs) runs the checked-out Nest interceptor
+The [experiment](postgres.integration.mjs) runs the checked-out Nest interceptor
 and PostgreSQL adapter in-process. Four sessions handle the original
 worker, competing worker, read-only recovery and an independent observer.
 The response cache expires against PostgreSQL's clock. In each round the
@@ -110,7 +110,7 @@ sh verification/i01/postgres/run.sh --recovery
 ```
 
 Alternatively, set `TEST_DATABASE_URL` for a disposable PostgreSQL database
-and run `node --test verification/i01/recovery/postgres.test.mjs`. The test
+and run `node --test verification/i01/recovery/postgres.integration.mjs`. The test
 uses a temporary schema and locks only its own fixture table.
 
 On Node.js 24.23.0 and PostgreSQL 16.16 the combined positive run admitted

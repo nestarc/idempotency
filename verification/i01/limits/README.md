@@ -15,7 +15,7 @@ for another round enters permanent manual hold. A deadline check after
 waits rolls tentative work back to a savepoint and commits only the hold.
 The cutoff is the final database check. Commit and delivery can be later.
 
-The [test](postgres.test.mjs) covers six blocked contenders, eight
+The [test](postgres.integration.mjs) covers six blocked contenders, eight
 concurrent requests at exhaustion, a zero cap, real action expiry, grant
 withdrawal and reissue, a deadline during publication and after a tentative
 effect, and four application SIGKILLs. Restart or the next request can

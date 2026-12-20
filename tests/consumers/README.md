@@ -82,4 +82,4 @@ S8은 성공/기대된 실패/생략 결과와 실제 서비스 환경을 함께
 
 `consumer.ts`, `common/public-api.ts`와 `@ts-expect-error` 항목은 공개 선언의 소비 가능성과 금지된 타입을 검사한다. 이 타입 검사를 런타임 기능 검증으로 계산하지 않는다. `common/baseline.ts`와 실행기의 `--baseline` import 검사는 0.4.0의 선택 드라이버 의존성 실패를 재현하는 최소 fixture이며 최신 기능 예제로 교체하지 않는다. 실행기가 사용하지 않던 중복 `baseline.cjs`는 제거했다. 패키지와 TypeScript의 고정 버전은 지원 matrix의 의도적인 검증 기준이다.
 
-`test/release/release-gates.test.mjs`의 합성 JSON·tar archive는 증거 검증기의 거절 조건만 검사한다. 실제 Git commit, 서비스 또는 실행 가능한 패키지를 입증하지 않으며, 실제 배포 검증은 이 소비자 실행기와 출시 matrix가 담당한다.
+`tests/release/release-gates.integration.mjs`의 합성 JSON·tar archive는 증거 검증기의 거절 조건만 검사한다. 실제 Git commit, 서비스 또는 실행 가능한 패키지를 입증하지 않으며, 실제 배포 검증은 이 소비자 실행기와 출시 matrix가 담당한다.
