@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { amount, changed, setup, open, blocked, queue, original, crash } from './fixture.mjs';
 import { observe } from './audit.mjs';
-import { verify } from './verify.mjs';
+import { checkHistory } from '../frozen/project.mjs';
 
 const rerun = 'rerun one two';
 const delayed = 'original one one';
@@ -279,14 +279,6 @@ test(
     assert.equal(final.size, 15);
     assert.equal(traces.length, 27);
     assert.deepEqual(totals, { decisions: 15, executions: 8, writes: 10 });
-    verify(traces);
-    const example = final.get('original-' + amount);
-    for (const corruption of [
-      { writes: 2 },
-      { decisions: 2 },
-      { executions: 0 },
-      { binding: '(bound one two)' },
-    ])
-      assert.throws(() => verify([{ ...example, ...corruption }]), /TypeMismatch: in .case_1./);
+    checkHistory('manual', traces);
   },
 );

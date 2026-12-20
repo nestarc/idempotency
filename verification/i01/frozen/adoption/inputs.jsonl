@@ -1,0 +1,4 @@
+{"key":"package","ops":["pack","import"]}
+{"key":"takeover","ops":["claimA","probe","expire","claimB","completeA","deleteA","completeB","get"]}
+{"key":"business","ops":["claimBoth","commitBoth","read"]}
+{"key":"actions","ops":["rollback","commit","replay"]}

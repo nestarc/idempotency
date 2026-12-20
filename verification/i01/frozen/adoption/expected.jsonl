@@ -1,0 +1,4 @@
+{"key":"package","steps":[{"op":"pack","name":"@nestarc/idempotency","versionMatches":true,"excludedFiles":[]},{"op":"import","localPostgres":true,"interceptor":"function","sweep":"function"}]}
+{"key":"takeover","steps":[{"op":"claimA","acquired":true},{"op":"probe","acquired":false},{"op":"expire","visible":false},{"op":"claimB","acquired":true,"fresh":true},{"op":"completeA","reply":"stale"},{"op":"deleteA","reply":"stale"},{"op":"completeB","reply":"ok"},{"op":"get","tokenMatches":true,"body":"stored body","status":"COMPLETED"}]}
+{"key":"business","steps":[{"op":"claimBoth","acquired":[true,true]},{"op":"commitBoth","writes":1},{"op":"read","effects":1,"sameReceipt":true}]}
+{"key":"actions","steps":[{"op":"rollback","calls":1,"effects":0},{"op":"commit","calls":2,"effects":1,"sameReceipt":true,"tenant":"tenant-1"},{"op":"replay","calls":2,"effects":1,"sameReceipt":true,"tenant":"tenant-1"}]}

@@ -5,7 +5,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { fixture, effects } from '../postgres/fixture.mjs';
 import { fingerprintOf } from '../fingerprint/business.mjs';
 import { install, deliver, clean, cacheKey } from './lifecycle.mjs';
-import { verify } from './verify.mjs';
+import { checkHistory } from '../frozen/project.mjs';
 
 // Prove a real lock wait in each direction before unblocking either client.
 async function race(ctx, first, second) {
@@ -212,5 +212,5 @@ test('I01-11 · cache expiry, compact receipts, retirement and unsafe erasure', 
   await rollback.send(1);
   await rollback.check('full one', 1);
   t.diagnostic('7 protected histories, 2 observed lock waits and 1 duplicate after unsafe erase');
-  verify(traces);
+  checkHistory('retention', traces);
 });

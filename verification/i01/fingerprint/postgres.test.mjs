@@ -4,7 +4,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { receiptOf, scopedKey } from '../paths/requests.mjs';
 import { fixture } from '../postgres/fixture.mjs';
 import { prepare, requestKey, send } from './business.mjs';
-import { verify } from './verify.mjs';
+import { checkHistory } from '../frozen/project.mjs';
 
 const original = 100000,
   changed = 1000000;
@@ -253,24 +253,8 @@ async function deadline(ctx, expiring, amount) {
   return observe(ctx, cmd, [a, b, retry]);
 }
 
-// Keep the PostgreSQL inputs, change exactly one answer, and require
-// AnTT to reject the corresponding equality rather than a CLI failure.
-function rejectWrongAnswers(histories) {
-  for (const target of ['conflict', 'refused', 'recovered']) {
-    const h = histories.find((h) => h.trials.some((t) => t.decision === target));
-    const trials = h.trials.slice();
-    const i = trials.findIndex((t) => t.decision === target);
-    const wrong =
-      target === 'recovered'
-        ? { decision: 'inserted', result: trials[i].candidate }
-        : { decision: 'recovered', result: h.saved.result };
-    trials[i] = { ...trials[i], ...wrong };
-    assert.throws(() => verify([{ trials, saved: h.saved }]), /TypeMismatch: in `postgres_1`/);
-  }
-}
-
 test(
-  'I01-5 / compare real Nest and PostgreSQL decisions with AnTT',
+  'I01-5 / compare real Nest and PostgreSQL decisions with frozen histories',
   { timeout: 120000 },
   async (t) => {
     const ctx = await fixture(t, { thirdWorker: true });
@@ -292,8 +276,6 @@ test(
     for (const { trials } of histories) for (const t of trials) counts[t.decision]++;
     assert.deepEqual(counts, { inserted: 32, recovered: 55, conflict: 26, refused: 6 });
     t.diagnostic(JSON.stringify(counts));
-    verify(histories);
-    rejectWrongAnswers(histories);
-    t.diagnostic('AnTT rejected replay on conflict, replay after expiry and a second insertion');
+    checkHistory('fingerprint', histories);
   },
 );

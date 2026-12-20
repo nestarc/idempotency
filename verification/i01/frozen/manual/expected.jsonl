@@ -1,0 +1,27 @@
+{"key":"manual-1","stage":"rejected","grant":"valid","binding":"fresh","writes":0,"decisions":1,"executions":0}
+{"key":"manual-2","stage":"waiting","grant":"valid","binding":"(bound one one)","writes":1,"decisions":0,"executions":0}
+{"key":"manual-3","stage":"executed","grant":"valid","binding":"(bound one one)","writes":1,"decisions":1,"executions":1}
+{"key":"manual-4","stage":"approved","grant":"valid","binding":"fresh","writes":0,"decisions":1,"executions":0}
+{"key":"manual-5","stage":"executed","grant":"valid","binding":"(bound one one)","writes":1,"decisions":1,"executions":1}
+{"key":"manual-6","stage":"approved","grant":"valid","binding":"fresh","writes":0,"decisions":1,"executions":0}
+{"key":"manual-7","stage":"approved","grant":"valid","binding":"(bound two one)","writes":1,"decisions":1,"executions":0}
+{"key":"manual-8","stage":"approved","grant":"valid","binding":"fresh","writes":0,"decisions":1,"executions":0}
+{"key":"manual-9","stage":"executed","grant":"valid","binding":"(bound one two)","writes":1,"decisions":1,"executions":1}
+{"key":"manual-10","stage":"approved","grant":"valid","binding":"fresh","writes":0,"decisions":1,"executions":0}
+{"key":"manual-11","stage":"executed","grant":"valid","binding":"(bound one two)","writes":1,"decisions":1,"executions":1}
+{"key":"manual-12","stage":"revoked","grant":"valid","binding":"fresh","writes":0,"decisions":1,"executions":0}
+{"key":"manual-13","stage":"waiting","grant":"valid","binding":"fresh","writes":0,"decisions":0,"executions":0}
+{"key":"manual-14","stage":"executed","grant":"valid","binding":"(bound one two)","writes":1,"decisions":1,"executions":1}
+{"key":"manual-15","stage":"approved","grant":"valid","binding":"fresh","writes":0,"decisions":1,"executions":0}
+{"key":"manual-16","stage":"approved","grant":"absent","binding":"fresh","writes":0,"decisions":1,"executions":0}
+{"key":"manual-17","stage":"approved","grant":"replaced","binding":"fresh","writes":0,"decisions":1,"executions":0}
+{"key":"manual-18","stage":"approved","grant":"valid","binding":"fresh","writes":0,"decisions":1,"executions":0}
+{"key":"manual-19","stage":"approved","grant":"absent","binding":"(bound one one)","writes":1,"decisions":1,"executions":0}
+{"key":"manual-20","stage":"approved","grant":"valid","binding":"fresh","writes":0,"decisions":1,"executions":0}
+{"key":"manual-21","stage":"approved","grant":"valid","binding":"fresh","writes":0,"decisions":1,"executions":0}
+{"key":"manual-22","stage":"executed","grant":"valid","binding":"(bound one two)","writes":1,"decisions":1,"executions":1}
+{"key":"manual-23","stage":"executed","grant":"valid","binding":"(bound one two)","writes":1,"decisions":1,"executions":1}
+{"key":"manual-24","stage":"executed","grant":"valid","binding":"(bound one two)","writes":1,"decisions":1,"executions":1}
+{"key":"manual-25","stage":"approved","grant":"absent","binding":"fresh","writes":0,"decisions":1,"executions":0}
+{"key":"manual-26","stage":"executed","grant":"absent","binding":"(bound one two)","writes":1,"decisions":1,"executions":1}
+{"key":"manual-27","stage":"approved","grant":"valid","binding":"fresh","writes":0,"decisions":1,"executions":0}

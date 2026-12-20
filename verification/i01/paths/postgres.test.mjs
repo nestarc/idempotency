@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { test } from 'node:test';
+import { load, check } from '../frozen/replay.mjs';
 import { apply, fingerprint, fixture, waitUntil } from '../postgres/fixture.mjs';
-import { digest, generate } from './generate.mjs';
 import {
   claim,
   probe,
@@ -130,7 +131,7 @@ async function snapshot(ctx, state, op) {
 }
 
 async function advance(ctx, state) {
-  const { op } = state.expected[state.actual.length];
+  const op = state.ops[state.actual.length];
   const { event, reply } = await perform(ctx, state, op);
   const { raw, lease, book, writers } = await snapshot(ctx, state, op);
   if (op === 'expire') {
@@ -138,9 +139,7 @@ async function advance(ctx, state) {
   } else if (reply === 'busy' || reply === 'stale' || event[0] === 'apply') {
     assert.deepEqual(raw, state.raw, 'Unexpected change to the processing or response record');
   }
-  const actual = { op, event, reply, lease, book, writers };
-  assert.deepEqual(actual, state.expected[state.actual.length]);
-  state.actual.push(actual);
+  state.actual.push({ op, event, reply, lease, book, writers });
   state.raw = raw;
 }
 
@@ -151,13 +150,13 @@ async function phase(ctx, cases, round) {
   for (const state of cases) {
     try {
       if (round > 0) {
-        assert.equal(state.expected[state.actual.length].op, 'expire');
+        assert.equal(state.ops[state.actual.length], 'expire');
         await advance(ctx, state);
       }
-      assert.equal(state.expected[state.actual.length].op, 'claim' + names[round]);
+      assert.equal(state.ops[state.actual.length], 'claim' + names[round]);
       while (
-        state.actual.length < state.expected.length &&
-        state.expected[state.actual.length].op !== 'expire'
+        state.actual.length < state.ops.length &&
+        state.ops[state.actual.length] !== 'expire'
       ) {
         await advance(ctx, state);
       }
@@ -167,7 +166,7 @@ async function phase(ctx, cases, round) {
         ' step ' +
         (state.actual.length + 1) +
         ' ' +
-        state.expected.map((s) => s.op).join(' → ') +
+        state.ops.join(' → ') +
         '\n' +
         error.message;
       throw error;
@@ -251,18 +250,18 @@ function summarize(t, runs) {
 }
 
 test(
-  'I01-4 / replay every AnTT schedule through IdempotencyInterceptor and PostgresStorage on PostgreSQL',
+  'I01-4 / replay frozen schedules through IdempotencyInterceptor and PostgresStorage on PostgreSQL',
   { timeout: 240000 },
   async (t) => {
     silenceWarnings(t);
-    const expected = generate();
+    const { inputs } = load('paths');
     const ctx = await fixture(t, { thirdWorker: true });
     await ctx.observer.db.query('CREATE INDEX ON effects(tenant,command,seq)');
-    const cases = expected.map(({ key, policy, steps }) => ({
+    const cases = inputs.map(({ key, policy, ops }) => ({
       key: scopedKey(key),
       rawKey: key,
       policy,
-      expected: steps,
+      ops,
       actual: [],
       A: {},
       B: {},
@@ -275,13 +274,16 @@ test(
       t.diagnostic('Completed ' + names[round] + ' acquisition phase');
     }
     const actual = cases.map(({ rawKey: key, policy, actual: steps }) => ({ key, policy, steps }));
-    assert.equal(digest(actual), digest(expected));
+    check('paths', inputs, actual);
+    // The published digest is over the JSON array, not the JSONL file.
+    const digest = createHash('sha256').update(JSON.stringify(actual)).digest('hex');
+    assert.equal(digest, '2ece5032e48bccf603f777e525de860950bd624d9a3804755b1eb8668d5cf748');
     assert.equal(actual.length, 1132);
     assert.equal(
       actual.reduce((sum, c) => sum + c.steps.length, 0),
       14260,
     );
     summarize(t, actual);
-    t.diagnostic('Matched AnTT and PostgreSQL SHA-256 ' + digest(actual));
+    t.diagnostic('Matched historical I01-4 trace SHA-256 ' + digest);
   },
 );

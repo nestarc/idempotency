@@ -1,0 +1,13 @@
+{"key":"failover-1","ops":["promote one off"]}
+{"key":"failover-2","ops":["promote one off","promote one off"]}
+{"key":"failover-3","ops":["promote one off","promote one off","promote one on"]}
+{"key":"failover-4","ops":["promote one off","promote one off","promote one on","retry two on"]}
+{"key":"failover-5","ops":["promote one off","promote one off","promote one on","retry two on","retry two off"]}
+{"key":"failover-6","ops":["promote one off","promote one off","promote one on","retry two on","retry two off","offline"]}
+{"key":"failover-7","ops":["promote one off","promote one off","promote one on","retry two on","retry two off","offline","retry one on"]}
+{"key":"failover-8","ops":["promote one off","promote one off","promote one on","retry two on","retry two off","offline","retry one on","promote one on"]}
+{"key":"failover-9","ops":["promote one off","promote one off","promote one on","retry two on","retry two off","offline","retry one on","promote one on","promote two on"]}
+{"key":"failover-10","ops":["promote one off","promote one off","promote one on","retry two on","retry two off","offline","retry one on","promote one on","promote two on","retry one on"]}
+{"key":"failover-11","ops":["promote one off","promote one off","promote one on","retry two on","retry two off","offline","retry one on","promote one on","promote two on","retry one on","retry two on"]}
+{"key":"failover-12","ops":["promote one off","promote one off","promote one on","retry two on","retry two off","offline","retry one on","promote one on","promote two on","retry one on","retry two on","retry (s two) on"]}
+{"key":"failover-13","ops":["promote one off","promote one off","promote one on","retry two on","retry two off","offline","retry one on","promote one on","promote two on","retry one on","retry two on","retry (s two) on","unsafe"]}

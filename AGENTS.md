@@ -5,5 +5,7 @@
   and tests against the actual implementation.
 - Preserve the existing I01 experiments, proofs, counterexamples, provenance
   and results. Original tool instructions are for historical reproduction.
-- See the [verification guide](verification/README.md) for the scope and
-  prerequisites of the archived checks.
+- Use `sh verification/i01/complete.sh` for the current I01 suite. Follow
+  the [frozen replay guide](verification/i01/frozen/README.md) for prerequisites
+  and scope. Keep pinned inputs and expectations separate from observations.
+  Never refresh expectations from a failing run.

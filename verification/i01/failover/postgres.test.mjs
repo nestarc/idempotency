@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { initialize, transaction, worker } from '../postgres/fixture.mjs';
 import { install, deliver, clean } from '../retention/lifecycle.mjs';
 import { cluster } from './cluster.mjs';
-import { verify } from './verify.mjs';
+import { checkHistory } from '../frozen/project.mjs';
 
 const hash = (value) => createHash('sha256').update(value).digest('hex');
 // One quiescent cut. The host excludes all writes other than the guarded
@@ -176,6 +176,6 @@ test(
     t.diagnostic(
       'A → B → A, 100 preserved effects, 98 result replays, one redacted and one retired, duplicate on unsafe clone only',
     );
-    verify(rows);
+    checkHistory('failover', rows);
   },
 );

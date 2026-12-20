@@ -1,0 +1,13 @@
+{"key":"failover-1","outcomes":["refused"],"epoch":1,"duplicates":0}
+{"key":"failover-2","outcomes":["refused","refused"],"epoch":1,"duplicates":0}
+{"key":"failover-3","outcomes":["refused","refused","promoted"],"epoch":2,"duplicates":0}
+{"key":"failover-4","outcomes":["refused","refused","promoted","replayed"],"epoch":2,"duplicates":0}
+{"key":"failover-5","outcomes":["refused","refused","promoted","replayed","refused"],"epoch":2,"duplicates":0}
+{"key":"failover-6","outcomes":["refused","refused","promoted","replayed","refused","refused"],"epoch":2,"duplicates":0}
+{"key":"failover-7","outcomes":["refused","refused","promoted","replayed","refused","refused","refused"],"epoch":2,"duplicates":0}
+{"key":"failover-8","outcomes":["refused","refused","promoted","replayed","refused","refused","refused","refused"],"epoch":2,"duplicates":0}
+{"key":"failover-9","outcomes":["refused","refused","promoted","replayed","refused","refused","refused","refused","promoted"],"epoch":3,"duplicates":0}
+{"key":"failover-10","outcomes":["refused","refused","promoted","replayed","refused","refused","refused","refused","promoted","refused"],"epoch":3,"duplicates":0}
+{"key":"failover-11","outcomes":["refused","refused","promoted","replayed","refused","refused","refused","refused","promoted","refused","refused"],"epoch":3,"duplicates":0}
+{"key":"failover-12","outcomes":["refused","refused","promoted","replayed","refused","refused","refused","refused","promoted","refused","refused","replayed"],"epoch":3,"duplicates":0}
+{"key":"failover-13","outcomes":["refused","refused","promoted","replayed","refused","refused","refused","refused","promoted","refused","refused","replayed","inserted"],"epoch":3,"duplicates":1}

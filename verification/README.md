@@ -1,10 +1,18 @@
 # Idempotency verification
 
 **Verification policy (2026-12-20).** Nestarc has stopped adopting Rattle and AnTT.
-Use independent tests for new work. Preserve the I01 sources, proofs,
-counterexamples and run records. The original instructions below describe
-historical experiments. Replaying I01 proofs and generated PostgreSQL comparisons
-still requires AnTT.
+Use the [frozen I01 replay](i01/frozen/README.md) for current work. It checks
+1,542 ordered input and expectation pairs against the implementation with
+Node.js, PostgreSQL and the built Actions checkout. Run it from the repository root.
+
+```sh
+sh verification/i01/complete.sh
+```
+
+The suite needs neither Rattle nor AnTT. The original proofs, generators,
+counterexamples and study reports remain available for historical reference.
+Formal claims below refer to those original runs. See the [current results](i01/frozen/results.json)
+for the scope of the executable checks.
 
 See the [PostgreSQL lease API and release review](postgres-lease-release.md)
 for the opt-in implementation that followed the 1.1.0 research.
@@ -57,12 +65,9 @@ at most one business commit, recovery of the original receipt and a
 successful first attempt. All 48 projected traces agree with I01-2.
 Removing either guard reproduces the corresponding PostgreSQL failure.
 
-With `antt` and `antt-core` available, run from the repository root.
-Add `--postgres` to repeat the database checks in Docker.
-
-```sh
-node verification/i01/antt/verify.mjs
-```
+The [current checks](i01/frozen/postgres/replay.test.mjs) replay the concrete
+counterexamples under all four policies. The original proof procedure is
+archived in the [study notes](i01/antt/README.md#reproduce).
 
 ## I01-4 · Three workers and two expirations
 
@@ -71,8 +76,8 @@ observations matched the PostgreSQL replay through the NestJS interceptor
 and storage adapter. Only the combined policy prevented both duplicate
 commits and writes by expired workers. See the [results and scope](i01/paths/README.md).
 
-With the AnTT tools, development dependencies and Docker available, run
-the comparison from the repository root.
+With development dependencies and Docker available, run the comparison
+from the repository root.
 
 ```sh
 sh verification/i01/postgres/run.sh --paths
@@ -87,7 +92,6 @@ in-flight request can temporarily block a matching retry. The application
 retains the first fingerprint and result under the tenant and command.
 
 ```sh
-node verification/i01/fingerprint/verify.mjs
 sh verification/i01/postgres/run.sh --fingerprint
 ```
 
@@ -99,7 +103,6 @@ the authorized read-only path recovered the original result on the first
 read every time. It stops at a finite budget when evidence is unavailable.
 
 ```sh
-node verification/i01/recovery/verify.mjs
 sh verification/i01/postgres/run.sh --recovery
 ```
 
@@ -112,7 +115,6 @@ expire or exhaust their last inconclusive attempt enter manual review
 once. The full experiment starts and stops local child servers.
 
 ```sh
-node verification/i01/budget/verify.mjs
 sh verification/i01/postgres/run.sh --budget
 ```
 
@@ -125,7 +127,6 @@ claims and 27 PostgreSQL snapshots. The database test also requires a
 built Actions 0.2.0 checkout at `../actions` or `ACTIONS_DIR`.
 
 ```sh
-node verification/i01/manual/verify.mjs
 sh verification/i01/postgres/run.sh --manual
 ```
 
@@ -139,7 +140,6 @@ AnTT checked eight claims and 36 database snapshots. The full experiment
 uses the same built Actions 0.2.0 checkout as I01-8.
 
 ```sh
-node verification/i01/renewal/verify.mjs
 sh verification/i01/postgres/run.sh --renewal
 ```
 
@@ -164,7 +164,7 @@ restores failed validation.
 ## I01-13 · Completion and product assessment
 
 See the [evidence and adoption limits](i01/completion.md) for the
-complete study. From the repository root, with Node 24, AnTT, Docker,
+original study. From the repository root, with Node 24, Docker,
 installed development dependencies and a built Actions 0.2.0 sibling,
 run the sequence including the local package probe.
 

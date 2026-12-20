@@ -1,0 +1,9 @@
+{"key":"retention-1","ops":["deliver one","deliver one","sweep","deliver one","deliver two"]}
+{"key":"retention-2","ops":["deliver one","deliver one","redact"]}
+{"key":"retention-3","ops":["deliver one","deliver one","redact","deliver one","deliver two","deliver one","deliver two"]}
+{"key":"retention-4","ops":["deliver two","retire","deliver two","deliver one"]}
+{"key":"retention-5","ops":["retire","deliver one"]}
+{"key":"retention-6","ops":["deliver one","sweep","redact","erase","deliver one"]}
+{"key":"retention-7","ops":["deliver one","retire","deliver one"]}
+{"key":"retention-8","ops":["deliver two","redact","deliver two"]}
+{"key":"retention-9","ops":["deliver one","deliver one"]}

@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { test } from 'node:test';
-import { processingTtl, responseTtl, schedules, simulate } from '../model.mjs';
+import { check, load } from '../frozen/replay.mjs';
+import { processingTtl, responseTtl, simulate } from '../model.mjs';
 import { apply, effects, fingerprint, fixture, transaction, waitUntil } from './fixture.mjs';
 
 const policies = ['unprotected', 'owner', 'key', 'both'];
@@ -155,24 +156,23 @@ test(
   'I01-2 / PostgreSQL matches I01-1 at every step of all 48 runs',
   { timeout: 90000 },
   async (t) => {
-    const ctx = await fixture(t);
-    const paths = [...schedules()];
-    assert.equal(paths.length, 12);
-    const cases = policies.flatMap((policy) =>
-      paths.map(({ commands, pause }, index) => ({
-        key: [policy, pause, index + 1].join('-'),
-        policy,
-        input: commands,
-        commands: [...commands],
-        A: {},
-        B: {},
-        tokens: new Map(),
-        receipts: new Map(),
-        commits: [],
-        trace: [],
-      })),
-    );
+    const { inputs } = load('postgres');
+    const cases = inputs.map(({ key, policy, commands }) => ({
+      key,
+      policy,
+      input: commands,
+      commands: [...commands],
+      A: {},
+      B: {},
+      tokens: new Map(),
+      receipts: new Map(),
+      commits: [],
+      trace: [],
+    }));
+    assert.equal(cases.length, 48);
+    assert.equal(new Set(cases.map((s) => s.key)).size, 48);
     assert.equal(new Set(cases.map((c) => JSON.stringify([c.policy, c.input]))).size, 48);
+    const ctx = await fixture(t);
 
     // Batch the independent keys so all 48 leases age in parallel. No timestamp edits.
     await phase(ctx, cases, 0);
@@ -183,13 +183,15 @@ test(
     await waitUntil(ctx.observer.db, 'created_at', 1);
     await phase(ctx, cases, processingTtl + 1);
 
-    const hash = createHash('sha256');
+    const actual = [];
     const counts = {};
     for (const policy of policies) {
       let duplicates = 0;
       let expired = 0;
       let changes = 0;
-      for (const state of cases.filter((s) => s.policy === policy)) {
+      const group = cases.filter((s) => s.policy === policy);
+      assert.equal(group.length, 12);
+      for (const state of group) {
         const { key, input, trace, commits } = state;
         assert.equal(state.commands.length, 0);
         const observed = { trace, commits, record: trace.at(-1).after };
@@ -206,7 +208,7 @@ test(
         if (commits.length > 1) duplicates++;
         if (commits.some((c) => c.worker === 'A' && c.now >= processingTtl)) expired++;
         changes += commits.length;
-        hash.update(JSON.stringify([key, observed]) + '\n');
+        actual.push([key, observed]);
       }
       t.diagnostic(
         `${policy}: 12 schedules, commits=${changes}, duplicates=${duplicates}, expired A writes=${expired}`,
@@ -221,6 +223,11 @@ test(
       reused: 12,
     });
     t.diagnostic(JSON.stringify(counts));
+    // I01-2 omits undefined request fields on business-only steps.
+    const rows = JSON.parse(JSON.stringify(actual));
+    check('postgres', inputs, rows);
+    const hash = createHash('sha256');
+    for (const row of rows) hash.update(JSON.stringify(row) + '\n');
     t.diagnostic('Normalized SHA-256 ' + hash.digest('hex'));
   },
 );

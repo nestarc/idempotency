@@ -1,0 +1,36 @@
+{"key":"renewal-1","epoch":1,"stage":"invalid","binding":"fresh","writes":0,"executions":0}
+{"key":"renewal-2","epoch":2,"stage":"pending","binding":"fresh","writes":0,"executions":0}
+{"key":"renewal-3","epoch":2,"stage":"approved","binding":"fresh","writes":0,"executions":0}
+{"key":"renewal-4","epoch":2,"stage":"done","binding":"(bound one two)","writes":1,"executions":1}
+{"key":"renewal-5","epoch":1,"stage":"pending","binding":"fresh","writes":0,"executions":0}
+{"key":"renewal-6","epoch":1,"stage":"invalid","binding":"fresh","writes":0,"executions":0}
+{"key":"renewal-7","epoch":2,"stage":"pending","binding":"fresh","writes":0,"executions":0}
+{"key":"renewal-8","epoch":2,"stage":"done","binding":"(bound one two)","writes":1,"executions":1}
+{"key":"renewal-9","epoch":1,"stage":"approved","binding":"fresh","writes":0,"executions":0}
+{"key":"renewal-10","epoch":1,"stage":"invalid","binding":"fresh","writes":0,"executions":0}
+{"key":"renewal-11","epoch":2,"stage":"pending","binding":"fresh","writes":0,"executions":0}
+{"key":"renewal-12","epoch":2,"stage":"done","binding":"(bound one two)","writes":1,"executions":1}
+{"key":"renewal-13","epoch":1,"stage":"invalid","binding":"fresh","writes":0,"executions":0}
+{"key":"renewal-14","epoch":2,"stage":"pending","binding":"fresh","writes":0,"executions":0}
+{"key":"renewal-15","epoch":2,"stage":"invalid","binding":"fresh","writes":0,"executions":0}
+{"key":"renewal-16","epoch":3,"stage":"pending","binding":"fresh","writes":0,"executions":0}
+{"key":"renewal-17","epoch":3,"stage":"invalid","binding":"fresh","writes":0,"executions":0}
+{"key":"renewal-18","epoch":4,"stage":"pending","binding":"fresh","writes":0,"executions":0}
+{"key":"renewal-19","epoch":4,"stage":"approved","binding":"fresh","writes":0,"executions":0}
+{"key":"renewal-20","epoch":4,"stage":"done","binding":"(bound one two)","writes":1,"executions":1}
+{"key":"renewal-21","epoch":4,"stage":"done","binding":"(bound one two)","writes":1,"executions":1}
+{"key":"renewal-22","epoch":1,"stage":"invalid","binding":"fresh","writes":0,"executions":0}
+{"key":"renewal-23","epoch":2,"stage":"pending","binding":"fresh","writes":0,"executions":0}
+{"key":"renewal-24","epoch":2,"stage":"done","binding":"(bound one two)","writes":1,"executions":1}
+{"key":"renewal-25","epoch":2,"stage":"pending","binding":"fresh","writes":0,"executions":0}
+{"key":"renewal-26","epoch":2,"stage":"done","binding":"(bound one two)","writes":1,"executions":1}
+{"key":"renewal-27","epoch":1,"stage":"done","binding":"(bound one two)","writes":1,"executions":1}
+{"key":"renewal-28","epoch":1,"stage":"invalid","binding":"fresh","writes":0,"executions":0}
+{"key":"renewal-29","epoch":1,"stage":"invalid","binding":"(bound one one)","writes":1,"executions":0}
+{"key":"renewal-30","epoch":2,"stage":"done","binding":"(bound one one)","writes":1,"executions":1}
+{"key":"renewal-31","epoch":1,"stage":"invalid","binding":"fresh","writes":0,"executions":0}
+{"key":"renewal-32","epoch":2,"stage":"done","binding":"(bound one two)","writes":1,"executions":1}
+{"key":"renewal-33","epoch":1,"stage":"invalid","binding":"fresh","writes":0,"executions":0}
+{"key":"renewal-34","epoch":1,"stage":"invalid","binding":"(bound two one)","writes":1,"executions":0}
+{"key":"renewal-35","epoch":2,"stage":"approved","binding":"(bound two one)","writes":1,"executions":0}
+{"key":"renewal-36","epoch":1,"stage":"invalid","binding":"fresh","writes":0,"executions":0}

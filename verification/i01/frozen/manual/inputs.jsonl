@@ -1,0 +1,27 @@
+{"key":"manual-1","ops":["rerun one two","reject","approve","reject","rerun one two"]}
+{"key":"manual-2","ops":["original one one"]}
+{"key":"manual-3","ops":["original one one","approve","approve","reject","rerun one two"]}
+{"key":"manual-4","ops":["approve","approve","reject"]}
+{"key":"manual-5","ops":["approve","approve","reject","original one one","rerun one two","rerun one two"]}
+{"key":"manual-6","ops":["approve","approve","reject"]}
+{"key":"manual-7","ops":["approve","approve","reject","original two one","rerun one two","rerun one two"]}
+{"key":"manual-8","ops":["approve","approve","reject"]}
+{"key":"manual-9","ops":["approve","approve","reject","rerun one two","original one one","rerun one two"]}
+{"key":"manual-10","ops":["approve","approve","reject"]}
+{"key":"manual-11","ops":["approve","approve","reject","rerun one two","original two one","rerun one two"]}
+{"key":"manual-12","ops":["approve","approve","reject","revoke","rerun one two"]}
+{"key":"manual-13","ops":[]}
+{"key":"manual-14","ops":["crash","approve","approve","rerun one two"]}
+{"key":"manual-15","ops":["approve"]}
+{"key":"manual-16","ops":["approve","crash","withdraw","approve","rerun one two"]}
+{"key":"manual-17","ops":["approve","crash","withdraw","approve","rerun one two","reissue","rerun one two"]}
+{"key":"manual-18","ops":["approve","approve","reject"]}
+{"key":"manual-19","ops":["approve","approve","reject","crash","original one one","withdraw","approve","reject","rerun one two"]}
+{"key":"manual-20","ops":["approve","approve","reject"]}
+{"key":"manual-21","ops":["approve","approve","reject","crash"]}
+{"key":"manual-22","ops":["approve","approve","reject","crash","rerun one two","rerun one two","rerun one two"]}
+{"key":"manual-23","ops":["approve","approve","reject","rerun one two"]}
+{"key":"manual-24","ops":["approve","approve","reject","rerun one two","crash","rerun one two"]}
+{"key":"manual-25","ops":["approve","approve","reject","withdraw","rerun one two"]}
+{"key":"manual-26","ops":["approve","approve","reject","rerun one two","withdraw","rerun one two"]}
+{"key":"manual-27","ops":["approve","approve","reject"]}

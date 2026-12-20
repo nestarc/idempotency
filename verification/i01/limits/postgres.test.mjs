@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { laboratory, open, expectState, expectError } from '../renewal/driver.mjs';
 import { audit } from '../renewal/audit.mjs';
 import { queue, crash } from '../manual/fixture.mjs';
-import { verify } from './verify.mjs';
+import { checkHistory } from '../frozen/project.mjs';
 
 async function install(db, role) {
   await db.query(`
@@ -73,6 +73,7 @@ async function ticket(ctx, command, cap, ms = 60000, short = []) {
     ctx.traces.push({
       cap,
       remaining: cap - policy.used,
+      deadlineUnchanged: policy.deadline === deadline,
       phase,
       used: policy.used,
       executions,
@@ -173,5 +174,5 @@ test('I01-10 · shared renewal limits and fixed case deadline', { timeout: 90000
   t.diagnostic(
     '6 cases, 3 committed renewals, 2 limit holds, 3 deadline holds, 1 completion, 4 SIGKILLs',
   );
-  verify(ctx.traces);
+  checkHistory('limits', ctx.traces);
 });

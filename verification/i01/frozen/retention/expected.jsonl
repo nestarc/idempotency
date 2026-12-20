@@ -1,0 +1,9 @@
+{"key":"retention-1","outcomes":["inserted","replayed","noop","replayed","conflict"],"state":"full one","count":1}
+{"key":"retention-2","outcomes":["inserted","replayed","noop"],"state":"compact one","count":1}
+{"key":"retention-3","outcomes":["inserted","replayed","noop","unavailable","conflict","unavailable","conflict"],"state":"compact one","count":1}
+{"key":"retention-4","outcomes":["inserted","noop","refused","refused"],"state":"closed","count":1}
+{"key":"retention-5","outcomes":["noop","refused"],"state":"closed","count":0}
+{"key":"retention-6","outcomes":["inserted","noop","noop","noop","inserted"],"state":"full one","count":2}
+{"key":"retention-7","outcomes":["inserted","noop","refused"],"state":"closed","count":1}
+{"key":"retention-8","outcomes":["inserted","noop","unavailable"],"state":"compact two","count":1}
+{"key":"retention-9","outcomes":["inserted","replayed"],"state":"full one","count":1}

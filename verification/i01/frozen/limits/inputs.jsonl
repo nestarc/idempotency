@@ -1,0 +1,13 @@
+{"key":"limits-1","cap":2,"moves":["renew","idle","idle","idle","idle","idle","idle"]}
+{"key":"limits-2","cap":2,"moves":["renew","idle","idle","idle","idle","idle","idle","idle"]}
+{"key":"limits-3","cap":2,"moves":["renew","idle","idle","idle","idle","idle","idle","idle","renew","idle"]}
+{"key":"limits-4","cap":2,"moves":["renew","idle","idle","idle","idle","idle","idle","idle","renew","idle","idle"]}
+{"key":"limits-5","cap":2,"moves":["renew","idle","idle","idle","idle","idle","idle","idle","renew","idle","idle","renew","renew","renew","renew","renew","renew","renew","renew","finishCase"]}
+{"key":"limits-6","cap":1,"moves":["renew"]}
+{"key":"limits-7","cap":1,"moves":["renew","finishCase","finishCase"]}
+{"key":"limits-8","cap":0,"moves":["renew"]}
+{"key":"limits-9","cap":2,"moves":["timeout","finishCase"]}
+{"key":"limits-10","cap":2,"moves":["timeout","finishCase"]}
+{"key":"limits-11","cap":3,"moves":["idle","timeout"]}
+{"key":"limits-12","cap":2,"moves":["renew","idle","idle","idle","idle","idle","idle","idle","renew","idle","idle","renew","renew","renew","renew","renew","renew","renew","renew","finishCase","idle"]}
+{"key":"limits-13","cap":1,"moves":["renew","finishCase","finishCase","idle"]}

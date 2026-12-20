@@ -1,0 +1,195 @@
+{
+  "date": "2026-12-20",
+  "idempotencyBase": "b8f45af61088770c6fa6a14cdd0da16a1a7e32e3",
+  "actions": "b2308bef0c63737e54590bb1e226a500a2b2d925",
+  "environment": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "node": "24.11.1",
+    "idempotency": "1.2.0",
+    "actions": "0.2.0",
+    "nestjs": "11.1.18",
+    "pg": "8.23.1",
+    "postgres": "16.16",
+    "redis": "7.4.12"
+  },
+  "command": "sh verification/i01/complete.sh",
+  "manifestSHA256": "3967cb1f3cfd6243be67ed83ed1a3330860269145468b6d711ad6e26fb2b73eb",
+  "matchedPairs": 1542,
+  "checks": {
+    "checkoutPassed": 50,
+    "withoutProofFilesPassed": 50,
+    "identicalObservationFiles": 11,
+    "alteredObservationsRejectedI01_5_to_12": 29,
+    "formalProofsRun": false,
+    "releaseGatesPassed": 81,
+    "lint": "passed",
+    "typecheck": "passed",
+    "jestEvidence": "passed",
+    "jest": {
+      "suites": 48,
+      "passed": 1123,
+      "failed": 0,
+      "skipped": 0,
+      "todo": 0
+    }
+  },
+  "tarballSHA256": "b7cc7997acc12c869e457a164d0734e1b9ea26f440d44244d985c53df71fbf7e",
+  "i01_4": [
+    {
+      "policy": "both",
+      "paths": 283,
+      "conflicts": 540,
+      "replays": 26,
+      "stale": 540,
+      "effects": 283,
+      "duplicates": 0,
+      "late": 0,
+      "caches": 25,
+      "doubleCache": 1,
+      "cacheDuplicates": 0,
+      "reused": 121
+    },
+    {
+      "policy": "owner",
+      "paths": 283,
+      "conflicts": 540,
+      "replays": 26,
+      "stale": 540,
+      "effects": 423,
+      "duplicates": 121,
+      "late": 0,
+      "caches": 25,
+      "doubleCache": 1,
+      "cacheDuplicates": 25,
+      "reused": 0
+    },
+    {
+      "policy": "key",
+      "paths": 283,
+      "conflicts": 540,
+      "replays": 26,
+      "stale": 540,
+      "effects": 283,
+      "duplicates": 0,
+      "late": 90,
+      "caches": 25,
+      "doubleCache": 1,
+      "cacheDuplicates": 0,
+      "reused": 211
+    },
+    {
+      "policy": "unprotected",
+      "paths": 283,
+      "conflicts": 540,
+      "replays": 26,
+      "stale": 540,
+      "effects": 735,
+      "duplicates": 271,
+      "late": 222,
+      "caches": 25,
+      "doubleCache": 1,
+      "cacheDuplicates": 25,
+      "reused": 0
+    }
+  ],
+  "results": [
+    {
+      "stage": "postgres",
+      "rows": 48,
+      "inputSHA256": "f7f1a1fdd3476eb980dc861a36a19281301e94ec6a8953374c6aa1db1008071a",
+      "expectedSHA256": "35760aed0eb26899c2dbf975f33dcf63878382b9dc33b6af24c1abfecfdf16a4",
+      "observedSHA256": "35760aed0eb26899c2dbf975f33dcf63878382b9dc33b6af24c1abfecfdf16a4",
+      "historicalFormat": "JSONL",
+      "historicalSHA256": "35760aed0eb26899c2dbf975f33dcf63878382b9dc33b6af24c1abfecfdf16a4"
+    },
+    {
+      "stage": "paths",
+      "rows": 1132,
+      "inputSHA256": "3d34ca68f71dfe9d20f2a16a109c33bc5eeb8be9ea13fd35cfde99395669c9e7",
+      "expectedSHA256": "46c6902982e5085e83c791017f2682ef2e5f494334d4068e6a01fd544e380f1a",
+      "observedSHA256": "46c6902982e5085e83c791017f2682ef2e5f494334d4068e6a01fd544e380f1a",
+      "historicalFormat": "JSON array",
+      "historicalSHA256": "2ece5032e48bccf603f777e525de860950bd624d9a3804755b1eb8668d5cf748"
+    },
+    {
+      "stage": "fingerprint",
+      "rows": 32,
+      "inputSHA256": "09c55591b148246607d9a7e55f50990a41421fcc940e3fba4bf3620141090d3d",
+      "expectedSHA256": "294efe0936b0b82ed54b0be8ce2d8eef99775a7183ae471997c8a1660e7d4eec",
+      "observedSHA256": "294efe0936b0b82ed54b0be8ce2d8eef99775a7183ae471997c8a1660e7d4eec",
+      "historicalFormat": "equality text",
+      "historicalSHA256": "2aaac139ade44fcf215edb07accc9137ac67f51a9418d2b55285fcab77af0c33"
+    },
+    {
+      "stage": "recovery",
+      "rows": 218,
+      "inputSHA256": "ee79dc6b3c2e3f85674ce1cf8f814ea0b1e005cac2280076f78b38dfa7158c28",
+      "expectedSHA256": "32183f503fa019eb8e58e9b3cb035425029171e001d456d35615916145a9464c",
+      "observedSHA256": "32183f503fa019eb8e58e9b3cb035425029171e001d456d35615916145a9464c",
+      "historicalFormat": "equality text",
+      "historicalSHA256": "f1e1781f444f82ff3d27715626564133bb747695788e0a8b4a590f6a54a8c8ce"
+    },
+    {
+      "stage": "budget",
+      "rows": 10,
+      "inputSHA256": "ecc871b09181127df30eb324af0a78a4e0cc132caf5502928eeb77d1570a999a",
+      "expectedSHA256": "23ece1cca9eff71b45dc61867270e3ed21ebd518495c1cf9326b41a79d88b3e7",
+      "observedSHA256": "23ece1cca9eff71b45dc61867270e3ed21ebd518495c1cf9326b41a79d88b3e7",
+      "historicalFormat": "equality text",
+      "historicalSHA256": "f03ddddbfca328228e79572f9895bbb02dfc61753a92dd8f168d012867a081d1"
+    },
+    {
+      "stage": "manual",
+      "rows": 27,
+      "inputSHA256": "0410c5a9f55062f8814dc2d44333a2b09d0f1964240d3ae741a7542f4f6bf75f",
+      "expectedSHA256": "aaa97d55a221a4d88c848a0acaa0ef36bc3ef1d233d2589f8aeadbd90805c017",
+      "observedSHA256": "aaa97d55a221a4d88c848a0acaa0ef36bc3ef1d233d2589f8aeadbd90805c017",
+      "historicalFormat": "equality text",
+      "historicalSHA256": "8b76cc92ba1a63bd159a319c8c7ae00677fae28506ed9759848c286a19a49c1c"
+    },
+    {
+      "stage": "renewal",
+      "rows": 36,
+      "inputSHA256": "7e0f6930284825561638b490179dca40338efa5e0680e0b6ad8d5e58fee41891",
+      "expectedSHA256": "17cc31cf4cffcbf01f18c9e1c71617e500272beeef962d1b24257dfde06e1c6d",
+      "observedSHA256": "17cc31cf4cffcbf01f18c9e1c71617e500272beeef962d1b24257dfde06e1c6d",
+      "historicalFormat": "equality text",
+      "historicalSHA256": "40bd6076d1a233e6bdf665209f8ad7ba09c33d86a4131f0c0540ac418625d130"
+    },
+    {
+      "stage": "limits",
+      "rows": 13,
+      "inputSHA256": "007e9895633fe7d5874dff393ceb34135b2a6afef35c12ad2192b67eb809648e",
+      "expectedSHA256": "e521d02ba047ebddaac728749efd48403423e802964a67ad7e10d2d0c2ca3193",
+      "observedSHA256": "e521d02ba047ebddaac728749efd48403423e802964a67ad7e10d2d0c2ca3193",
+      "historicalFormat": "equality text",
+      "historicalSHA256": "3f895013e8d07fed24bb0ccf8fe4b92e3d7ad288334cdf29833b9d453f54b6cc"
+    },
+    {
+      "stage": "retention",
+      "rows": 9,
+      "inputSHA256": "2da925a7b92920710c00bd52fe2fe66707d8d2b887ff26456b529a459fc42ee1",
+      "expectedSHA256": "1c83a41495788638e8ae13089837e45c7cfea0ceb670ccfdac317987922f1548",
+      "observedSHA256": "1c83a41495788638e8ae13089837e45c7cfea0ceb670ccfdac317987922f1548",
+      "historicalFormat": "equality text",
+      "historicalSHA256": "b449063103ed3160b2e623467e12b998c36aba56a6a5d827a18766dc04753e02"
+    },
+    {
+      "stage": "failover",
+      "rows": 13,
+      "inputSHA256": "c76ceaf29a5095773572e543d3c1276558cb87b09e54db12fb793942edb086e7",
+      "expectedSHA256": "cd9a94a9af33ac8d5de6ddc6052cf5af1a42ebb9769698322e9e79b277bc9695",
+      "observedSHA256": "cd9a94a9af33ac8d5de6ddc6052cf5af1a42ebb9769698322e9e79b277bc9695",
+      "historicalFormat": "equality text",
+      "historicalSHA256": "1f5018364af99b99af18e636c2d326c262c9404adb36c61a15bff6868624c373"
+    },
+    {
+      "stage": "adoption",
+      "rows": 4,
+      "inputSHA256": "a604ac694ae9da64ecea9c98224af2543f8fe0673b2830ac59077e2c7c5aff60",
+      "expectedSHA256": "a612ebc05e23c91df0edcc6beb84f4e4eee478d2ca3c1d0922af01784f282ed7",
+      "observedSHA256": "a612ebc05e23c91df0edcc6beb84f4e4eee478d2ca3c1d0922af01784f282ed7"
+    }
+  ]
+}

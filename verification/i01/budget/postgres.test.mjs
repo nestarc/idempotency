@@ -5,7 +5,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { fixture } from '../postgres/fixture.mjs';
 import { prepare, send, fingerprintOf } from '../fingerprint/business.mjs';
 import { start } from './clients.mjs';
-import { verify } from './verify.mjs';
+import { checkHistory } from '../frozen/project.mjs';
 
 const tenant = 't1';
 const amount = 100000;
@@ -418,13 +418,6 @@ test(
         tickets +
         ' distinct manual reviews',
     );
-    verify(histories);
-    // Corrupt one state or one independently observed total at a time.
-    const [one] = histories;
-    const changed = structuredClone(one);
-    changed.events.find((e) => e.phase === 'checking').remaining++;
-    for (const wrong of [changed, { ...one, count: one.count + 1 }, { ...one, tickets: 2 }]) {
-      assert.throws(() => verify([wrong]), /TypeMismatch: in `case_1`/);
-    }
+    checkHistory('budget', histories);
   },
 );

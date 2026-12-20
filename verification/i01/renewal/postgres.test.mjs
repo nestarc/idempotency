@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { amount, changed, blocked, queue, original, crash } from '../manual/fixture.mjs';
 import { laboratory, open, expectState, expectError } from './driver.mjs';
-import { verify } from './verify.mjs';
+import { checkHistory } from '../frozen/project.mjs';
 
 async function approve(c, who = 'alice') {
   expectState(await c.call('approve', who), 'approved');
@@ -303,7 +303,7 @@ test(
   { timeout: 120000 },
   async (t) => {
     const ctx = await laboratory(t);
-    const example = await competingOperators(ctx);
+    await competingOperators(ctx);
     await expiry(ctx, 'approve');
     await expiry(ctx, 'execute');
     await repeated(ctx);
@@ -338,16 +338,6 @@ test(
         assert.deepEqual([row.writes, row.executions], [1, 0]);
       else assert.deepEqual([row.stage, row.writes, row.executions], ['done', 1, 1], command);
     }
-    verify(ctx.traces);
-    // Fabricate acceptance of an old approval, execution by a delayed
-    // request, two successors or a duplicate business write.
-    for (const wrong of [
-      { ...example.pending, stage: 'approved' },
-      { ...example.approved, stage: 'done', writes: 1, executions: 1, binding: '(bound one two)' },
-      { ...example.pending, epoch: 3 },
-      { ...example.done, writes: 2 },
-      { ...example.done, executions: 2 },
-    ])
-      assert.throws(() => verify([wrong]), /TypeMismatch: in .case_1./);
+    checkHistory('renewal', ctx.traces);
   },
 );

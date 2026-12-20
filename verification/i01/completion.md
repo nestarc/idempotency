@@ -1,5 +1,10 @@
 # I01-13 · Idempotency completion and product assessment
 
+> This report records the original study. The [current replay](frozen/README.md)
+> checks the frozen histories without Rattle or AnTT. It does not recheck the
+> historical proofs. The original runner and commands are preserved at
+> `b8f45af`.
+
 **I01-1 through I01-13 passed their scoped research checks.**
 For a PostgreSQL business change, require a live processing token and
 a unique durable command record in the same transaction as the effect.
@@ -80,7 +85,7 @@ host transaction interface and its separate package checks.
    for live failover before promising recovery of continuous writes.
    External effects need their own delivery and reconciliation contract.
 
-## Reproduction and QA
+## Original reproduction and QA at `b8f45af`
 
 Run from the Idempotency root with development dependencies installed in
 both checkouts. This run used Node.js 24.23.0, PostgreSQL 16.16, the
@@ -94,7 +99,7 @@ npm --prefix "${ACTIONS_DIR:-../actions}" run build
 sh verification/i01/complete.sh
 ```
 
-The [sequence](complete.sh) stops on a failure. The I01-3 command includes
+The original sequence stopped on a failure. The I01-3 command included
 a new I01-2 database run. I01-10 through I01-12 can also be run individually
 with `--limits`, `--retention` and `--failover` on
 [the database runner](postgres/run.sh). Use `--adoption` for the tarball

@@ -4,7 +4,7 @@ import { fixture } from '../postgres/fixture.mjs';
 import { scopedKey } from '../paths/requests.mjs';
 import { fingerprintOf, prepare, requestKey, send } from '../fingerprint/business.mjs';
 import { inspect, recover } from './recover.mjs';
-import { verify } from './verify.mjs';
+import { checkHistory } from '../frozen/project.mjs';
 
 const actor = { tenant: 't1', id: 'owner' };
 const original = 100000,
@@ -283,17 +283,6 @@ test(
     }
     assert.deepEqual(totals, { found: 106, conflict: 102, pending: 4, forbidden: 5, reads: 229 });
     t.diagnostic(JSON.stringify(totals));
-    verify(ctx.traces, rounds);
-    // Require a type error for each corrupted observation, not a tool failure.
-    for (const [kind, change] of [
-      ['found', { kind: 'conflict', reads: 1 }],
-      ['conflict', { kind: 'pending', reads: 1 }],
-      ['forbidden', { kind: 'conflict', reads: 1 }],
-      ['pending', { kind: 'pending', reads: 4 }],
-    ]) {
-      const trace = ctx.traces.find((t) => t.answer.kind === kind && t.answer.reads > 0);
-      assert.throws(() => verify([{ ...trace, answer: change }]), /TypeMismatch: in .lookup_1./);
-    }
-    t.diagnostic('AnTT rejected four altered decisions or read counts');
+    checkHistory('recovery', ctx.traces, rounds);
   },
 );
